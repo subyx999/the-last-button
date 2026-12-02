@@ -107,7 +107,19 @@ function normalizeCollections(value: unknown): MovieCollection[] {
     const name = typeof collection.name === 'string' ? collection.name.trim().slice(0, 60) : ''
     if (!id || !name || ids.has(id)) continue
     ids.add(id)
-    collections.push({ id, name, movies: normalizeCollectionMovies(collection.movies) })
+    const movies = normalizeCollectionMovies(collection.movies)
+    const coverMovieId = Number.isSafeInteger(collection.coverMovieId)
+      && movies.some((movie) => movie.id === collection.coverMovieId)
+      ? collection.coverMovieId
+      : undefined
+    collections.push({
+      id,
+      name,
+      description: typeof collection.description === 'string' ? collection.description.slice(0, 500) : '',
+      movies,
+      coverMovieId,
+      coverImage: typeof collection.coverImage === 'string' ? collection.coverImage : '',
+    })
   }
   return collections
 }
@@ -132,6 +144,12 @@ function mergeCollections(guestCollections: MovieCollection[], accountCollection
     const existing = byName.get(accountCollection.name.toLocaleLowerCase())
     if (existing) {
       existing.movies = normalizeCollectionMovies([...existing.movies, ...accountCollection.movies])
+      existing.description ||= accountCollection.description
+      existing.coverMovieId ??= accountCollection.coverMovieId
+      existing.coverImage ||= accountCollection.coverImage
+      if (existing.coverMovieId && !existing.movies.some((movie) => movie.id === existing.coverMovieId)) {
+        existing.coverMovieId = accountCollection.coverMovieId
+      }
     } else {
       merged.push(accountCollection)
       byName.set(accountCollection.name.toLocaleLowerCase(), accountCollection)
@@ -201,7 +219,7 @@ function readProfileData(value: unknown): ProfileData {
   }
 }
 
-async function compressImage(file: File, kind: 'avatar' | 'banner'): Promise<Blob> {
+async function compressImage(file: File, kind: 'avatar' | 'banner' | 'cover'): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new Error('Choose an image file.')
   if (file.size > 10 * 1024 * 1024) throw new Error('Image must be 10 MB or smaller.')
 
@@ -212,7 +230,7 @@ async function compressImage(file: File, kind: 'avatar' | 'banner'): Promise<Blo
     throw new Error('This image could not be decoded. Choose a PNG, JPEG, or WebP image and try again.')
   }
   try {
-    const maxDimension = kind === 'avatar' ? 640 : 1800
+    const maxDimension = kind === 'avatar' ? 640 : kind === 'cover' ? 1400 : 1800
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height))
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(bitmap.width * scale))
@@ -222,7 +240,8 @@ async function compressImage(file: File, kind: 'avatar' | 'banner'): Promise<Blo
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
     if (!blob) throw new Error('Could not prepare this image. Try another file.')
-    if (blob.size > 2 * 1024 * 1024) throw new Error('Compressed image is still larger than 2 MB. Choose a smaller image.')
+    const maximumSize = kind === 'cover' ? 1024 * 1024 : 2 * 1024 * 1024
+    if (blob.size > maximumSize) throw new Error(`Compressed image is still larger than ${kind === 'cover' ? '1' : '2'} MB. Choose a smaller image.`)
     return blob
   } finally {
     bitmap.close()
@@ -243,6 +262,7 @@ export function useProfile(userId: string | undefined) {
   const [loading, setLoading] = useState(Boolean(userId))
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const profileRef = useRef(profile)
   const persistedProfileRef = useRef(profile)
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -352,7 +372,7 @@ export function useProfile(userId: string | undefined) {
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [userId])
+  }, [reloadKey, userId])
 
   async function saveProfile(next: ProfileData): Promise<boolean> {
     setError('')
@@ -408,6 +428,64 @@ export function useProfile(userId: string | undefined) {
     return saveProfile({ ...profileRef.current, collections: normalizeCollections(collections) })
   }
 
+  async function saveCollectionCover(collectionId: string, file?: File): Promise<boolean> {
+    setError('')
+    let uploadedPath = ''
+    try {
+      const currentCollection = profileRef.current.collections.find((collection) => collection.id === collectionId)
+      if (!currentCollection) throw new Error('This collection is no longer available. Reload the archive and try again.')
+
+      let coverImage = ''
+      if (file) {
+        const blob = await compressImage(file, 'cover')
+        if (userId) {
+          if (!supabase) throw new Error('Profile sync is unavailable because Supabase is not configured.')
+          uploadedPath = `${userId}/collection-cover-${crypto.randomUUID()}.webp`
+          const { error: uploadError } = await supabase.storage.from(PROFILE_BUCKET).upload(uploadedPath, blob, {
+            contentType: 'image/webp',
+            upsert: false,
+          })
+          if (uploadError) throw uploadError
+          coverImage = uploadedPath
+        } else {
+          coverImage = await blobDataUrl(blob)
+        }
+      }
+
+      const next = {
+        ...profileRef.current,
+        collections: profileRef.current.collections.map((collection) => collection.id === collectionId
+          ? { ...collection, coverImage }
+          : collection),
+      }
+      const saved = await saveProfile(next)
+      if (!saved) {
+        if (uploadedPath && supabase) {
+          const { error: cleanupError } = await supabase.storage.from(PROFILE_BUCKET).remove([uploadedPath])
+          if (cleanupError) setError(`Collection save failed and its uploaded cover could not be cleaned up: ${cleanupError.message}`)
+        }
+        return false
+      }
+
+      const previousCover = currentCollection.coverImage
+      if (previousCover && !previousCover.startsWith('data:') && previousCover !== coverImage && supabase) {
+        const { error: cleanupError } = await supabase.storage.from(PROFILE_BUCKET).remove([previousCover])
+        if (cleanupError) setError(`Collection updated, but its previous cover could not be removed: ${cleanupError.message}`)
+      }
+      return true
+    } catch (cause) {
+      if (uploadedPath && supabase) {
+        const { error: cleanupError } = await supabase.storage.from(PROFILE_BUCKET).remove([uploadedPath])
+        if (cleanupError) {
+          setError(`Could not save this collection cover: ${errorMessage(cause)} Uploaded image cleanup also failed: ${cleanupError.message}`)
+          return false
+        }
+      }
+      setError(profileOperationError('save this collection cover', cause))
+      return false
+    }
+  }
+
   async function updateImage(kind: 'avatar' | 'banner', file: File): Promise<boolean> {
     setError('')
     try {
@@ -442,5 +520,17 @@ export function useProfile(userId: string | undefined) {
     }
   }
 
-  return { profile, loading, error, loadError, saveCollections, saveFavorites, saveTasteProfile, saveUsername, updateImage }
+  return {
+    profile,
+    loading,
+    error,
+    loadError,
+    retry: () => setReloadKey((key) => key + 1),
+    saveCollections,
+    saveCollectionCover,
+    saveFavorites,
+    saveTasteProfile,
+    saveUsername,
+    updateImage,
+  }
 }

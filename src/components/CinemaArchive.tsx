@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Movie, MovieCollection, MovieViewing } from '../types'
 import { imageUrl, searchMovies } from '../services/tmdb'
 import { getMovieViewings } from '../services/watchHistory'
+import { profileImageUrl } from '../hooks/useProfile'
 
 export type ArchiveSection = 'overview' | 'watched' | 'diary' | 'reviews' | 'collections' | 'favourites' | 'likes'
 type WatchedSort = 'recent' | 'oldest' | 'highest' | 'lowest'
@@ -22,7 +23,9 @@ interface CinemaArchiveProps {
   loading: boolean
   collectionsLoading: boolean
   collectionsError: string
+  collectionsSaveError: string
   onSaveCollections: (collections: MovieCollection[]) => Promise<boolean>
+  onSaveCollectionCover: (collectionId: string, file?: File) => Promise<boolean>
   onOpenMovie: (movie: Movie) => void
   onOpenWatchedMovie: (movie: Movie, viewingId?: string) => void
   onOpenWatched: () => void
@@ -85,7 +88,9 @@ export default function CinemaArchive({
   loading,
   collectionsLoading,
   collectionsError,
+  collectionsSaveError,
   onSaveCollections,
+  onSaveCollectionCover,
   onOpenMovie,
   onOpenWatchedMovie,
   onOpenWatched,
@@ -96,8 +101,10 @@ export default function CinemaArchive({
   const [diarySearch, setDiarySearch] = useState('')
   const [diaryYear, setDiaryYear] = useState('all')
   const [collectionName, setCollectionName] = useState('')
+  const [collectionDescription, setCollectionDescription] = useState('')
   const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({})
-  const [targetCollectionId, setTargetCollectionId] = useState('')
+  const [descriptionDrafts, setDescriptionDrafts] = useState<Record<string, string>>({})
+  const [openedCollectionId, setOpenedCollectionId] = useState('')
   const [movieSearch, setMovieSearch] = useState('')
   const [movieResults, setMovieResults] = useState<Movie[]>([])
   const [searching, setSearching] = useState(false)
@@ -105,9 +112,7 @@ export default function CinemaArchive({
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const [collectionFeedback, setCollectionFeedback] = useState<{ message: string; isError: boolean } | null>(null)
-  const activeCollectionId = collections.some((collection) => collection.id === targetCollectionId)
-    ? targetCollectionId
-    : collections[0]?.id ?? ''
+  const openedCollection = collections.find((collection) => collection.id === openedCollectionId)
 
   const sortedWatched = useMemo(() => {
     const indexed = watchedMovies.map((movie, index) => ({ movie, index }))
@@ -240,9 +245,10 @@ export default function CinemaArchive({
     setCollectionFeedback(null)
     try {
       const saved = await onSaveCollections(next)
+      if (saved && successMessage === 'COLLECTION DELETED.') setOpenedCollectionId('')
       setCollectionFeedback(saved
         ? { message: successMessage, isError: false }
-        : { message: collectionsError || 'Collection change could not be saved. Check the profile error above, then try again.', isError: true })
+        : { message: collectionsSaveError || 'Collection change could not be saved. Check the profile error above, then try again.', isError: true })
       return saved
     } catch (cause) {
       setCollectionFeedback({
@@ -264,19 +270,90 @@ export default function CinemaArchive({
       setCollectionFeedback({ message: 'Give this collection a name before creating it.', isError: true })
       return
     }
-    const newCollection: MovieCollection = { id: crypto.randomUUID(), name, movies: [] }
+    const newCollection: MovieCollection = {
+      id: crypto.randomUUID(),
+      name,
+      description: collectionDescription.trim(),
+      movies: [],
+    }
     if (await updateCollections([...collections, newCollection], 'COLLECTION CREATED.')) {
       setCollectionName('')
-      setTargetCollectionId(newCollection.id)
+      setCollectionDescription('')
+      setOpenedCollectionId(newCollection.id)
     }
   }
 
-  function addMovie(collection: MovieCollection, movie: Movie) {
+  async function addMovie(collection: MovieCollection, movie: Movie) {
     if (collection.movies.some((saved) => saved.id === movie.id)) return
     const next = collections.map((item) => item.id === collection.id
       ? { ...item, movies: [...item.movies, movie] }
       : item)
-    void updateCollections(next, `ADDED TO ${collection.name.toUpperCase()}.`)
+    await updateCollections(next, `ADDED TO ${collection.name.toUpperCase()}.`)
+  }
+
+  async function saveCollectionCover(collectionId: string, file?: File) {
+    if (savingRef.current) return
+    if (collectionsError) {
+      setCollectionFeedback({ message: collectionsError, isError: true })
+      return
+    }
+    savingRef.current = true
+    setSaving(true)
+    setCollectionFeedback(null)
+    try {
+      const saved = await onSaveCollectionCover(collectionId, file)
+      setCollectionFeedback(saved
+        ? { message: 'COLLECTION COVER UPDATED.', isError: false }
+        : { message: collectionsSaveError || 'Collection cover could not be saved. Check the profile error above, then try again.', isError: true })
+    } catch (cause) {
+      setCollectionFeedback({
+        message: cause instanceof Error ? cause.message : 'Collection cover could not be saved.',
+        isError: true,
+      })
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+
+  function collectionArtwork(collection: MovieCollection) {
+    if (collection.coverImage) return profileImageUrl(collection.coverImage)
+    const coverMovie = collection.movies.find((movie) => movie.id === collection.coverMovieId) ?? collection.movies[0]
+    return coverMovie?.backdrop_path
+      ? imageUrl(coverMovie.backdrop_path, 'original')
+      : coverMovie?.poster_path ? imageUrl(coverMovie.poster_path) : ''
+  }
+
+  async function saveCollectionDetails(collection: MovieCollection) {
+    const name = (renameDrafts[collection.id] ?? collection.name).trim()
+    const description = (descriptionDrafts[collection.id] ?? collection.description ?? '').trim()
+    if (!name) {
+      setCollectionFeedback({ message: 'A collection needs a title.', isError: true })
+      return
+    }
+    const saved = await updateCollections(collections.map((item) => item.id === collection.id
+      ? { ...item, name, description }
+      : item), 'COLLECTION DETAILS SAVED.')
+    if (saved) {
+      setRenameDrafts((drafts) => ({ ...drafts, [collection.id]: name }))
+      setDescriptionDrafts((drafts) => ({ ...drafts, [collection.id]: description }))
+    }
+  }
+
+  function moveMovie(collection: MovieCollection, movieId: number, direction: -1 | 1) {
+    const index = collection.movies.findIndex((movie) => movie.id === movieId)
+    const destination = index + direction
+    if (index < 0 || destination < 0 || destination >= collection.movies.length) return
+    const movies = [...collection.movies]
+    const [movie] = movies.splice(index, 1)
+    movies.splice(destination, 0, movie)
+    void updateCollections(collections.map((item) => item.id === collection.id ? { ...item, movies } : item), 'FILM ORDER SAVED.')
+  }
+
+  function deleteCollection(collection: MovieCollection) {
+    if (window.confirm(`Delete “${collection.name}” and its collection only?`)) {
+      void updateCollections(collections.filter((item) => item.id !== collection.id), 'COLLECTION DELETED.')
+    }
   }
 
   return (
@@ -541,67 +618,124 @@ export default function CinemaArchive({
 
       {section === 'collections' && (
         <section className="archive-collections" aria-labelledby="archive-collections-title">
-          <header className="archive-section-heading"><span className="micro-label">CURATED BY YOU / NO RULES BUT YOURS</span><h2 id="archive-collections-title">Personal<br /><em>collections.</em></h2></header>
-          <form className="archive-create-collection" onSubmit={createCollection}>
-            <label htmlFor="new-collection-name">START A NEW FILE</label>
-            <div><input id="new-collection-name" value={collectionName} onChange={(event) => setCollectionName(event.target.value)} maxLength={60} placeholder="Rainy day cinema…" disabled={collectionsLoading || saving} required /><button className="button button-dark" type="submit" disabled={collectionsLoading || saving}>CREATE COLLECTION</button></div>
-          </form>
-          {collections.length > 0 && (
-            <label className="archive-collection-target" htmlFor="collection-target"><span>ADD SEARCHED FILMS TO</span><select id="collection-target" value={activeCollectionId} onChange={(event) => setTargetCollectionId(event.target.value)}>{collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}</select></label>
-          )}
-          <label className="archive-collection-search-label" htmlFor="collection-movie-search">FIND A FILM TO FILE</label>
-          <input className="archive-collection-search" id="collection-movie-search" type="search" value={movieSearch} onChange={(event) => setMovieSearch(event.target.value)} placeholder="Search the movie archive…" disabled={!collections.length || collectionsLoading || saving} />
-          {searching && <p className="settings-inline-status" role="status">SEARCHING TMDB…</p>}
-          {searchError && <p className="settings-inline-error" role="alert">{searchError}</p>}
-          {!searching && movieResults.length > 0 && activeCollectionId && (
-            <div className="archive-collection-search-results">
-              {movieResults.map((movie) => {
-                const target = collections.find((collection) => collection.id === activeCollectionId)
-                const alreadyAdded = target?.movies.some((saved) => saved.id === movie.id) ?? false
-                return <button type="button" className="archive-collection-search-result" key={movie.id} disabled={collectionsLoading || saving || alreadyAdded} onClick={() => target && addMovie(target, movie)}>
-                  {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" /> : <span className="archive-poster-empty">NO<br />IMAGE</span>}
-                  <span><strong>{movie.title}</strong><small>{yearOf(movie)}</small></span><span>{alreadyAdded ? 'FILED' : 'ADD +'}</span>
-                </button>
-              })}
-            </div>
-          )}
-          {collectionFeedback && <p className={collectionFeedback.isError ? 'settings-inline-error' : 'settings-inline-status'} role={collectionFeedback.isError ? 'alert' : 'status'}>{collectionFeedback.message}</p>}
-          {collections.length ? (
-            <div className="archive-collection-list">
-              {collections.map((collection, index) => (
-                <article className="archive-collection" key={collection.id}>
-                  <header className="archive-collection-heading">
-                    <span className="micro-label">COLLECTION / {String(index + 1).padStart(2, '0')} / {collection.movies.length} FILMS</span>
-                    <div className="archive-collection-rename">
-                      <label className="sr-only" htmlFor={`collection-name-${collection.id}`}>Collection name</label>
-                      <input id={`collection-name-${collection.id}`} value={renameDrafts[collection.id] ?? collection.name} maxLength={60} disabled={collectionsLoading || saving} onChange={(event) => setRenameDrafts((drafts) => ({ ...drafts, [collection.id]: event.target.value }))} />
-                      <button type="button" className="text-button" disabled={collectionsLoading || saving || !(renameDrafts[collection.id] ?? collection.name).trim() || (renameDrafts[collection.id] ?? collection.name).trim() === collection.name} onClick={() => {
-                        const name = (renameDrafts[collection.id] ?? collection.name).trim()
-                        if (!name) return
-                        void updateCollections(collections.map((item) => item.id === collection.id ? { ...item, name } : item), 'COLLECTION RENAMED.')
-                      }}>SAVE NAME</button>
-                      <button type="button" className="text-button archive-collection-delete" disabled={collectionsLoading || saving} onClick={() => {
-                        if (window.confirm(`Delete “${collection.name}” and its collection only?`)) {
-                          void updateCollections(collections.filter((item) => item.id !== collection.id), 'COLLECTION DELETED.')
-                        }
-                      }}>DELETE ×</button>
+          <header className="archive-section-heading">
+            <span className="micro-label">CURATED BY YOU / NO RULES BUT YOURS</span>
+            <h2 id="archive-collections-title">Personal<br /><em>collections.</em></h2>
+          </header>
+          {collectionFeedback && <p className={collectionFeedback.isError ? 'settings-inline-error' : 'settings-inline-status'} role={collectionFeedback.isError ? 'alert' : 'status'}>{collectionFeedback.isError && collectionsSaveError ? collectionsSaveError : collectionFeedback.message}</p>}
+
+          {!openedCollection ? (
+            <>
+              <form className="archive-create-collection" onSubmit={createCollection}>
+                <label htmlFor="new-collection-name">START A NEW FILM LIST</label>
+                <input id="new-collection-name" value={collectionName} onChange={(event) => setCollectionName(event.target.value)} maxLength={60} placeholder="Rainy day cinema…" disabled={collectionsLoading || saving} required />
+                <textarea id="new-collection-description" aria-label="Collection description" value={collectionDescription} onChange={(event) => setCollectionDescription(event.target.value)} maxLength={500} placeholder="A note on the films that belong together…" disabled={collectionsLoading || saving} rows={2} />
+                <button className="button button-dark" type="submit" disabled={collectionsLoading || saving}>{saving ? 'SAVING LIST…' : 'CREATE FILM LIST'}</button>
+              </form>
+
+              {collections.length ? (
+                <div className="archive-collection-library">
+                  {collections.map((collection, index) => {
+                    const artwork = collectionArtwork(collection)
+                    return (
+                      <article className="archive-collection-entry" key={collection.id}>
+                        <button className="archive-collection-entry-cover" type="button" onClick={() => setOpenedCollectionId(collection.id)} aria-label={`Open ${collection.name}`}>
+                          {artwork ? <img src={artwork} alt="" loading="lazy" /> : <span>NO COVER<br />ON FILE</span>}
+                          <span className="archive-collection-entry-index">LIST / {String(index + 1).padStart(2, '0')}</span>
+                        </button>
+                        <div className="archive-collection-entry-copy">
+                          <span className="micro-label">{collection.movies.length} {collection.movies.length === 1 ? 'FILM' : 'FILMS'}</span>
+                          <button className="archive-collection-entry-title" type="button" onClick={() => setOpenedCollectionId(collection.id)}>{collection.name}</button>
+                          <p>{collection.description || 'A personal film list, still taking shape.'}</p>
+                          <button className="text-button" type="button" onClick={() => setOpenedCollectionId(collection.id)}>OPEN THE LIST ↗</button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              ) : <p className="archive-collection-empty-state">Your film lists begin here. Give one a name, then gather the films that belong together.</p>}
+            </>
+          ) : (
+            <section className="archive-collection-detail" aria-labelledby="archive-collection-detail-title">
+              <button className="back-link archive-collection-back" type="button" onClick={() => setOpenedCollectionId('')}>← ALL COLLECTIONS</button>
+              <div className="archive-collection-cover">
+                {collectionArtwork(openedCollection) ? <img src={collectionArtwork(openedCollection)} alt="" /> : <div className="archive-collection-cover-empty">NO COVER<br />ON FILE</div>}
+                <div><span className="micro-label">PERSONAL FILM LIST / {openedCollection.movies.length} FILMS</span><h3 id="archive-collection-detail-title">{openedCollection.name}</h3><p>{openedCollection.description || 'A personal collection of films.'}</p></div>
+              </div>
+
+              <div className="archive-collection-detail-tools">
+                <section className="archive-collection-edit" aria-label="Edit collection details">
+                  <label htmlFor={`collection-name-${openedCollection.id}`}>TITLE</label>
+                  <input id={`collection-name-${openedCollection.id}`} value={renameDrafts[openedCollection.id] ?? openedCollection.name} maxLength={60} disabled={collectionsLoading || saving} onChange={(event) => setRenameDrafts((drafts) => ({ ...drafts, [openedCollection.id]: event.target.value }))} />
+                  <label htmlFor={`collection-description-${openedCollection.id}`}>DESCRIPTION</label>
+                  <textarea id={`collection-description-${openedCollection.id}`} value={descriptionDrafts[openedCollection.id] ?? openedCollection.description ?? ''} maxLength={500} rows={3} disabled={collectionsLoading || saving} onChange={(event) => setDescriptionDrafts((drafts) => ({ ...drafts, [openedCollection.id]: event.target.value }))} />
+                  <button className="text-button" type="button" disabled={collectionsLoading || saving} onClick={() => { void saveCollectionDetails(openedCollection) }}>SAVE DETAILS</button>
+                  <label htmlFor={`collection-cover-movie-${openedCollection.id}`}>COVER FILM</label>
+                  <select id={`collection-cover-movie-${openedCollection.id}`} value={openedCollection.coverMovieId?.toString() ?? ''} disabled={collectionsLoading || saving || !openedCollection.movies.length} onChange={(event) => {
+                    const coverMovieId = event.target.value ? Number(event.target.value) : undefined
+                    void updateCollections(collections.map((item) => item.id === openedCollection.id
+                      ? { ...item, coverMovieId, coverImage: '' }
+                      : item), 'COLLECTION COVER UPDATED.')
+                  }}>
+                    <option value="">AUTOMATIC / FIRST FILM</option>
+                    {openedCollection.movies.map((movie) => <option key={movie.id} value={movie.id}>{movie.title}</option>)}
+                  </select>
+                  <label htmlFor={`collection-cover-image-${openedCollection.id}`}>OR UPLOAD A COVER IMAGE</label>
+                  <input id={`collection-cover-image-${openedCollection.id}`} className="archive-collection-file" type="file" accept="image/*" disabled={collectionsLoading || saving} onChange={(event) => {
+                    const file = event.currentTarget.files?.[0]
+                    event.currentTarget.value = ''
+                    if (file) void saveCollectionCover(openedCollection.id, file)
+                  }} />
+                  {openedCollection.coverImage && <button className="text-button archive-collection-clear-cover" type="button" disabled={collectionsLoading || saving} onClick={() => { void saveCollectionCover(openedCollection.id) }}>USE FILM COVER INSTEAD</button>}
+                  <button className="text-button archive-collection-delete" type="button" disabled={collectionsLoading || saving} onClick={() => deleteCollection(openedCollection)}>DELETE THIS LIST ×</button>
+                </section>
+
+                <section className="archive-collection-add" aria-label="Add films to collection">
+                  <label htmlFor="collection-movie-search">FIND A FILM TO FILE</label>
+                  <input className="archive-collection-search" id="collection-movie-search" type="search" value={movieSearch} onChange={(event) => setMovieSearch(event.target.value)} placeholder="Search the movie archive…" disabled={collectionsLoading || saving} />
+                  {searching && <p className="settings-inline-status" role="status">SEARCHING TMDB…</p>}
+                  {searchError && <p className="settings-inline-error" role="alert">{searchError}</p>}
+                  {!searching && movieResults.length > 0 && (
+                    <div className="archive-collection-search-results">
+                      {movieResults.map((movie) => {
+                        const alreadyAdded = openedCollection.movies.some((saved) => saved.id === movie.id)
+                        return <button type="button" className="archive-collection-search-result" key={movie.id} disabled={collectionsLoading || saving || alreadyAdded} onClick={() => { void addMovie(openedCollection, movie) }}>
+                          {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" /> : <span className="archive-poster-empty">NO<br />IMAGE</span>}
+                          <span><strong>{movie.title}</strong><small>{yearOf(movie)}</small></span><span>{alreadyAdded ? 'FILED' : 'ADD +'}</span>
+                        </button>
+                      })}
                     </div>
-                  </header>
-                  {collection.movies.length ? (
-                    <div className="profile-favorites-grid">
-                      {collection.movies.map((movie) => (
-                        <article className="archive-collection-film" key={movie.id}>
-                          {poster(movie, onOpenMovie)}
-                          <span className="profile-favorite-title">{movie.title}</span><span className="profile-favorite-year">{yearOf(movie)}</span>
-                          <button type="button" className="text-button" disabled={collectionsLoading || saving} onClick={() => void updateCollections(collections.map((item) => item.id === collection.id ? { ...item, movies: item.movies.filter((saved) => saved.id !== movie.id) } : item), 'FILM REMOVED FROM COLLECTION.')}>REMOVE ×</button>
-                        </article>
-                      ))}
-                    </div>
-                  ) : <p className="archive-empty archive-collection-empty">No films in this collection yet. Search above to add one.</p>}
-                </article>
-              ))}
-            </div>
-          ) : <p className="archive-empty">Your collections begin here. Create a file, then search for films to add.</p>}
+                  )}
+                </section>
+              </div>
+
+              <div className="archive-collection-film-heading"><span className="micro-label">THE FILMS / {openedCollection.movies.length}</span><span>MOVE EACH FILM TO SHAPE THE ORDER</span></div>
+              {openedCollection.movies.length ? (
+                <div className="archive-collection-films">
+                  {openedCollection.movies.map((movie, index) => (
+                    <article className="archive-collection-film" key={movie.id}>
+                      {poster(movie, onOpenMovie)}
+                      <span className="archive-film-index">{String(index + 1).padStart(2, '0')} / {yearOf(movie)}</span>
+                      <button className="archive-collection-film-title" type="button" onClick={() => onOpenMovie(movie)}>{movie.title}</button>
+                      <span className="archive-collection-film-meta">{movie.genres?.slice(0, 2).map((genre) => genre.name).join(' / ') || (movie.vote_average ? `${movie.vote_average.toFixed(1)} / 10` : 'FILM RECORD')}</span>
+                      <div className="archive-collection-film-actions">
+                        <button className="text-button" type="button" aria-label={`Move ${movie.title} up`} disabled={collectionsLoading || saving || index === 0} onClick={() => moveMovie(openedCollection, movie.id, -1)}>↑ UP</button>
+                        <button className="text-button" type="button" aria-label={`Move ${movie.title} down`} disabled={collectionsLoading || saving || index === openedCollection.movies.length - 1} onClick={() => moveMovie(openedCollection, movie.id, 1)}>↓ DOWN</button>
+                        <button className="text-button archive-collection-delete" type="button" disabled={collectionsLoading || saving} onClick={() => void updateCollections(collections.map((item) => item.id === openedCollection.id
+                          ? { ...item, movies: item.movies.filter((saved) => saved.id !== movie.id) }
+                          : item), 'FILM REMOVED FROM COLLECTION.')}>REMOVE ×</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="archive-collection-empty-state">
+                  <span className="micro-label">A LIST IS A BEGINNING</span>
+                  <p>No films have been filed here yet. Search a title above or add a film from Discover.</p>
+                </div>
+              )}
+            </section>
+          )}
         </section>
       )}
 

@@ -5,32 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F2EFE7" />
     <meta name="description" content="One movie. One day. Your next two hours have been claimed." />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://image.tmdb.org https://smraudcbqlnvnlalihwu.supabase.co; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://api.themoviedb.org https://smraudcbqlnvnlalihwu.supabase.co wss://smraudcbqlnvnlalihwu.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="32x32" href="/branding/icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/branding/icons/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/branding/icons/apple-touch-icon.png" />
     <link rel="apple-touch-startup-image" href="/branding/splash/splash.jpg" />
-    <script>
-      (() => {
-        const key = 'tlb-theme'
-        let saved = null
-        try {
-          saved = localStorage.getItem(key)
-        } catch (error) {
-          console.warn('Could not read the saved appearance preference.', error)
-        }
-        const preference = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
-        const theme = preference === 'system'
-          ? matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-          : preference
-        const root = document.documentElement
-        root.dataset.theme = theme
-        root.dataset.themePreference = preference
-        root.style.colorScheme = theme
-        const themeColor = document.querySelector('meta[name="theme-color"]')
-        if (themeColor) themeColor.content = theme === 'dark' ? '#171715' : '#f2efe7'
-      })()
-    </script>
+    <script src="/theme.js"></script>
     <link rel="preconnect" href="https://api.themoviedb.org" />
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

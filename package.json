@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test supabase/functions/delete-account/storage-cleanup.test.mjs tests/security-headers.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

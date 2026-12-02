@@ -37,12 +37,15 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
   const [genres, setGenres] = useState<MovieGenre[]>([])
   const [genresLoading, setGenresLoading] = useState(true)
   const [genresError, setGenresError] = useState('')
+  const [genresRetry, setGenresRetry] = useState(0)
   const [draft, setDraft] = useState(tasteProfile)
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
+  const [feedback, setFeedback] = useState<{ message: string; isError: boolean } | null>(null)
 
   useEffect(() => {
     let active = true
+    setGenresLoading(true)
+    setGenresError('')
     getMovieGenres().then((items) => {
       if (active) setGenres(items)
     }).catch((cause: unknown) => {
@@ -51,14 +54,14 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
       if (active) setGenresLoading(false)
     })
     return () => { active = false }
-  }, [])
+  }, [genresRetry])
 
   useEffect(() => {
     setDraft(tasteProfile)
   }, [tasteProfile])
 
   function toggleGenre(genreId: number, kind: 'preferredGenreIds' | 'dislikedGenreIds') {
-    setMessage('')
+    setFeedback(null)
     setDraft((current) => {
       const selected = current[kind].includes(genreId)
       const otherKind = kind === 'preferredGenreIds' ? 'dislikedGenreIds' : 'preferredGenreIds'
@@ -71,7 +74,7 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
   }
 
   function toggleLanguage(languageId: string) {
-    setMessage('')
+    setFeedback(null)
     setDraft((current) => ({
       ...current,
       preferredLanguages: current.preferredLanguages.includes(languageId)
@@ -83,10 +86,20 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSaving(true)
-    setMessage('')
-    const saved = await onSave(draft)
-    setMessage(saved ? 'TASTE FILE SAVED.' : 'THE TASTE FILE COULD NOT BE SAVED.')
-    setSaving(false)
+    setFeedback(null)
+    try {
+      const saved = await onSave(draft)
+      setFeedback(saved
+        ? { message: 'TASTE FILE SAVED.', isError: false }
+        : { message: 'THE TASTE FILE COULD NOT BE SAVED.', isError: true })
+    } catch (cause) {
+      setFeedback({
+        message: cause instanceof Error ? cause.message : 'The taste file could not be saved.',
+        isError: true,
+      })
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -104,7 +117,12 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
           {genresLoading ? (
             <p className="settings-inline-status" role="status">OPENING THE GENRE INDEX…</p>
           ) : genresError ? (
-            <p className="settings-inline-error" role="alert">{genresError}</p>
+            <div className="taste-genre-error" role="alert">
+              <span>{genresError}</span>
+              <button className="error-retry" type="button" onClick={() => setGenresRetry((retry) => retry + 1)} disabled={genresLoading}>
+                TRY AGAIN ↻
+              </button>
+            </div>
           ) : (
             <div className="taste-genre-list">
               {genres.map((genre) => (
@@ -126,7 +144,7 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
           {genresLoading ? (
             <p className="settings-inline-status" role="status">OPENING THE GENRE INDEX…</p>
           ) : genresError ? (
-            <p className="settings-inline-error" role="alert">{genresError}</p>
+            <p className="settings-inline-error" role="status">Genre options are unavailable while the index is offline.</p>
           ) : (
             <div className="taste-genre-list taste-genre-list-disliked">
               {genres.map((genre) => (
@@ -151,7 +169,7 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
               value={draft.releasePeriod}
               disabled={disabled || saving}
               onChange={(event) => {
-                setMessage('')
+                setFeedback(null)
                 setDraft((current) => ({ ...current, releasePeriod: event.target.value as ReleasePeriod }))
               }}
             >
@@ -177,7 +195,11 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
         </fieldset>
 
         {error && <p className="settings-inline-error" role="alert">{error}</p>}
-        {message && <p className={`settings-inline-status${message.startsWith('THE TASTE FILE') ? ' is-error' : ''}`} role="status">{message}</p>}
+        {feedback && (
+          <p className={`settings-inline-status${feedback.isError ? ' is-error' : ''}`} role={feedback.isError ? 'alert' : 'status'}>
+            {feedback.message}
+          </p>
+        )}
         <div className="taste-form-actions">
           <button className="button button-dark" type="submit" disabled={disabled || genresLoading || saving}>
             {saving ? 'SAVING…' : 'SAVE TASTE PROFILE'} <span aria-hidden="true">↗</span>
@@ -188,7 +210,7 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
             disabled={disabled || saving}
             onClick={() => {
               setDraft(EMPTY_TASTE_PROFILE)
-              setMessage('')
+              setFeedback(null)
             }}
           >
             CLEAR PREFERENCES

@@ -301,14 +301,41 @@ h1, h2, p { margin-top: 0; }
 .archive-diary-entry:hover .archive-diary-open { transform: translate(2px, -2px); }
 .archive-diary-undated .archive-diary-month-heading { border-top-style: dashed; }
 .archive-diary-undated .archive-diary-month-heading h3 { font-family: Georgia, serif; font-weight: 400; font-style: italic; }
-.archive-create-collection { display: grid; gap: 8px; margin-bottom: 22px; }
-.archive-create-collection > label, .archive-collection-search-label { color: var(--muted); font: 8px var(--mono); letter-spacing: .06em; }
-.archive-create-collection > div { display: flex; flex-wrap: wrap; gap: 9px; }
-.archive-create-collection input, .archive-collection-rename input, .archive-collection-search { min-width: 0; height: 42px; padding: 0 11px; border: 1px solid var(--input-border); border-radius: 0; background: var(--field); color: var(--ink); font: 11px var(--mono); }
-.archive-create-collection input { flex: 1 1 230px; }
-.archive-collection-target { width: min(100%, 340px); margin-bottom: 18px; }
-.archive-collection-search-label { display: block; margin: 0 0 7px; }
-.archive-collection-search { width: min(100%, 500px); }
+.archive-create-collection { display: grid; gap: 11px; width: min(100%, 700px); margin: 0 0 42px; padding: 0 0 27px; border-bottom: 1px solid rgba(var(--border-rgb),.24); }
+.archive-create-collection > label, .archive-collection-search-label, .archive-collection-edit > label, .collection-add-control > label { color: var(--muted); font: 8px var(--mono); letter-spacing: .06em; }
+.archive-create-collection input, .archive-create-collection textarea, .archive-collection-edit input, .archive-collection-edit textarea, .archive-collection-edit select, .archive-collection-search { min-width: 0; padding: 11px; border: 1px solid var(--input-border); border-radius: 0; background: var(--field); color: var(--ink); font: 11px/1.5 var(--mono); }
+.archive-create-collection textarea, .archive-collection-edit textarea { resize: vertical; }
+.archive-create-collection .button { justify-self: start; }
+.archive-collection-library { display: grid; }
+.archive-collection-entry { display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); gap: clamp(18px, 4vw, 48px); padding: 24px 0; border-top: 1px solid rgba(var(--border-rgb),.22); }
+.archive-collection-entry-cover { position: relative; display: grid; place-items: center; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; padding: 0; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; }
+.archive-collection-entry-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+.archive-collection-entry-cover:hover img { transform: scale(1.025); }
+.archive-collection-entry-cover > span:first-of-type { font: 8px/1.8 var(--mono); text-align: center; }
+.archive-collection-entry-index { position: absolute; left: 9px; bottom: 8px; padding: 5px 7px; background: var(--paper); color: var(--ink); font: 7px var(--mono); letter-spacing: .06em; }
+.archive-collection-entry-copy { align-self: center; }
+.archive-collection-entry-copy > .micro-label { color: var(--red); }
+.archive-collection-entry-title { display: block; margin: 8px 0; padding: 0; border: 0; background: none; color: var(--ink); font: clamp(27px, 4vw, 48px)/.98 Georgia, serif; text-align: left; cursor: pointer; }
+.archive-collection-entry-copy p { max-width: 540px; margin: 0 0 15px; color: var(--secondary-text); font: 14px/1.6 Georgia, serif; white-space: pre-wrap; }
+.archive-collection-detail { padding-top: 4px; }
+.archive-collection-back { display: inline-block; margin-bottom: 22px; }
+.archive-collection-cover { position: relative; display: grid; align-content: end; min-height: clamp(260px, 37vw, 440px); overflow: hidden; padding: clamp(20px, 5vw, 58px); background: var(--ink); color: var(--paper); }
+.archive-collection-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .48; }
+.archive-collection-cover::after { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(23,23,21,.9), rgba(23,23,21,.08) 80%); content: ''; pointer-events: none; }
+.archive-collection-cover > div { position: relative; z-index: 1; max-width: 760px; }
+.archive-collection-cover .micro-label { color: #e8a297; }
+.archive-collection-cover h3 { margin: 13px 0 8px; font: clamp(43px, 9vw, 104px)/.86 Georgia, serif; letter-spacing: -.055em; overflow-wrap: anywhere; }
+.archive-collection-cover p { max-width: 620px; margin: 14px 0 0; color: rgba(242,239,231,.88); font: clamp(13px, 1.7vw, 18px)/1.55 Georgia, serif; white-space: pre-wrap; }
+.archive-collection-cover-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--identity-muted); font: 9px/1.8 var(--mono); text-align: center; }
+.archive-collection-detail-tools { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(22px, 5vw, 64px); margin: 34px 0 45px; }
+.archive-collection-edit, .archive-collection-add { display: grid; align-content: start; gap: 9px; min-width: 0; }
+.archive-collection-edit { grid-template-columns: minmax(0, 1fr); }
+.archive-collection-edit .text-button { justify-self: start; margin: 2px 0 12px; }
+.archive-collection-edit select { height: 42px; padding: 0 10px; }
+.archive-collection-file { max-width: 100%; color: var(--secondary-text); font: 10px var(--mono); }
+.archive-collection-clear-cover { color: var(--secondary-text); }
+.archive-collection-search-label { display: block; margin: 0 0 1px; }
+.archive-collection-search { width: 100%; }
 .archive-collection-search-results { width: min(100%, 560px); max-height: 260px; overflow: auto; margin: 8px 0 20px; border-top: 1px solid rgba(var(--border-rgb),.18); }
 .archive-collection-search-result { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 63px; padding: 6px 3px; border: 0; border-bottom: 1px solid rgba(var(--border-rgb),.16); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
 .archive-collection-search-result:disabled { opacity: .58; cursor: default; }
@@ -316,15 +343,32 @@ h1, h2, p { margin-top: 0; }
 .archive-collection-search-result > span:nth-child(2) { display: grid; gap: 5px; min-width: 0; }
 .archive-collection-search-result strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .archive-collection-search-result small, .archive-collection-search-result > span:last-child { color: var(--muted); font: 8px var(--mono); }
-.archive-collection { margin-top: 32px; padding-top: 17px; border-top: 1px solid rgba(var(--border-rgb),.25); }
-.archive-collection-heading { display: grid; gap: 11px; margin-bottom: 18px; }
-.archive-collection-rename { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.archive-collection-rename input { flex: 1 1 220px; max-width: 480px; font-size: 17px; font-family: Georgia, serif; }
 .archive-collection-delete { color: var(--red); }
-.archive-collection-film { display: grid; align-content: start; gap: 5px; min-width: 0; }
-.archive-collection-film > .archive-poster { margin-bottom: 4px; }
-.archive-collection-film > .text-button { justify-self: start; margin-top: 5px; color: var(--muted); }
-.archive-collection-empty { margin: 0; }
+.archive-collection-film-heading { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 18px; padding-bottom: 9px; border-bottom: 1px solid rgba(var(--border-rgb),.2); color: var(--muted); font: 8px var(--mono); letter-spacing: .05em; }
+.archive-collection-films { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 18px; }
+.archive-collection-film { display: grid; align-content: start; gap: 7px; min-width: 0; }
+.archive-collection-film > .archive-poster { width: 100%; margin-bottom: 3px; }
+.archive-collection-film > .archive-poster img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; transform: none; }
+.archive-collection-film-title { padding: 0; border: 0; background: transparent; color: var(--ink); font: 16px/1.15 Georgia, serif; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.archive-collection-film-meta { color: var(--muted); font: 8px/1.5 var(--mono); }
+.archive-collection-film-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 4px; }
+.archive-collection-film-actions .text-button { color: var(--secondary-text); font: 8px var(--mono); }
+.archive-collection-film-actions button:disabled { cursor: default; opacity: .4; }
+.archive-collection-empty-state { margin: 25px 0; padding: 31px 0; border-top: 1px dashed rgba(var(--border-rgb),.28); border-bottom: 1px dashed rgba(var(--border-rgb),.28); }
+.archive-collection-empty-state > span { color: var(--red); }
+.archive-collection-empty-state p { max-width: 520px; color: var(--secondary-text); font: 18px/1.55 Georgia, serif; }
+.collection-add-control { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.collection-add-control select { min-width: 140px; max-width: 240px; height: 34px; padding: 0 8px; border: 1px solid var(--input-border); border-radius: 0; background: var(--field); color: var(--ink); font: 9px var(--mono); }
+.collection-add-submit, .collection-add-create { min-height: 34px; padding: 7px 10px; border: 1px solid rgba(var(--red-rgb),.6); background: transparent; color: var(--red); font: 8px var(--mono); letter-spacing: .04em; cursor: pointer; transition: background .16s ease, color .16s ease; }
+.collection-add-submit:hover, .collection-add-create:hover { background: var(--red); color: var(--paper); }
+.collection-add-submit:disabled { cursor: wait; opacity: .6; }
+.collection-add-status { margin: 0; color: var(--muted); font: 8px/1.5 var(--mono); }
+.collection-add-status.is-error { color: var(--error-text); }
+.discovery-collection-tools { display: grid; justify-items: start; gap: 6px; margin: -4px 0 22px; }
+.discovery-collection-tools .collection-add-control { padding-bottom: 10px; border-bottom: 1px solid rgba(var(--border-rgb),.18); }
+.discovery-film-record { display: grid; align-content: start; gap: 11px; min-width: 0; }
+.discovery-film-record .collection-add-submit { justify-self: start; }
+.archive-film-collection-actions, .detail-collection-actions { display: grid; justify-items: start; gap: 10px; margin: 22px 0 34px; padding: 15px 0; border-top: 1px solid rgba(var(--border-rgb),.2); border-bottom: 1px solid rgba(var(--border-rgb),.2); }
 .archive-canon-grid { margin-top: 20px; }
 .archive-canon-grid .archive-film-index { margin-bottom: -10px; }
 .archive-film-view { position: relative; min-height: 75vh; margin: 0; padding: 32px 0 94px; }
@@ -478,6 +522,8 @@ h1, h2, p { margin-top: 0; }
 .settings-inline-status, .settings-inline-error { margin: 8px 0; font: 9px/1.6 var(--mono); letter-spacing: .04em; }
 .settings-inline-status { color: var(--muted); }
 .settings-inline-status.is-error, .settings-inline-error { color: var(--error-text); }
+.taste-genre-error { display: grid; justify-items: start; gap: 4px; color: var(--error-text); font: 9px/1.6 var(--mono); }
+.taste-genre-error .error-retry { margin-top: 0; }
 .taste-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; grid-column: 1 / -1; }
 .taste-form-actions .text-button { color: var(--muted); }
 .taste-storage-note { margin: -5px 0 0; color: var(--muted); font: 8px/1.6 var(--mono); letter-spacing: .05em; grid-column: 1 / -1; }
@@ -678,6 +724,7 @@ h1, h2, p { margin-top: 0; }
   .discovery-search-mark { padding-left: 9px; font-size: 25px; }
   .discovery-results-heading { margin-top: 33px; font-size: 7px; }
   .discovery-results { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 25px 12px; }
+  .archive-collection-films { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .discovery-card-title { font-size: 12px; }
   .discovery-card-meta, .discovery-card-rating { font-size: 7px; }
   .genre-toolbar { align-items: flex-start; flex-direction: column; gap: 12px; }
@@ -785,6 +832,10 @@ h1, h2, p { margin-top: 0; }
   .discovery-results { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
   .archive-navigation { gap: 6px; }
   .archive-navigation button { min-height: 48px; padding: 0 9px; font-size: 8px; }
+  .profile-identity { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .profile-identity-user { width: 100%; }
+  .profile-identity-user > div:last-child { flex: 1; min-width: 0; }
+  .profile-identity-index { max-width: none; margin-left: 75px; text-align: left; }
   .archive-like-entry { grid-template-columns: 82px minmax(0, 1fr); gap: 14px; padding: 19px 0; }
   .archive-like-title { margin-top: 10px; font-size: clamp(19px, 6vw, 29px); }
   .archive-like-overview { margin-top: 10px; font-size: 12px; -webkit-line-clamp: 3; }
@@ -802,8 +853,20 @@ h1, h2, p { margin-top: 0; }
   .archive-review-card { grid-template-columns: 72px minmax(0, 1fr); gap: 11px; }
   .archive-review-card > .archive-poster { width: 72px; }
   .archive-review-text { font-size: 12px; }
-  .archive-create-collection > div { align-items: stretch; flex-direction: column; }
-  .archive-create-collection input { flex-basis: auto; width: 100%; }
+  .archive-collection-entry { grid-template-columns: minmax(105px, 34%) minmax(0, 1fr); gap: 14px; padding: 17px 0; }
+  .archive-collection-entry-title { font-size: clamp(24px, 7vw, 36px); }
+  .archive-collection-entry-copy p { font-size: 12px; }
+  .archive-collection-cover { min-height: 270px; padding: 20px; }
+  .archive-collection-detail-tools { grid-template-columns: 1fr; gap: 28px; margin: 25px 0 35px; }
+  .archive-collection-films { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+  .archive-collection-film-heading { align-items: start; flex-direction: column; }
+  .archive-create-collection .button { width: 100%; }
+  .archive-collection-file { width: 100%; font-size: 8px; }
+  .archive-collection-film-actions { gap: 7px; }
+  .archive-collection-film-actions .text-button { font-size: 7px; }
+  .collection-add-control { align-items: start; }
+  .collection-add-control select { flex: 1; min-width: 0; }
+  .archive-film-collection-actions .collection-add-control, .detail-collection-actions .collection-add-control { width: 100%; }
   .archive-film-masthead { align-items: start; }
   .archive-film-titleband { grid-template-columns: 18px minmax(0, 1fr) 31px; gap: 7px; min-height: 0; padding: 4px 0 18px; }
   .archive-film-side-index { font-size: 6px; }

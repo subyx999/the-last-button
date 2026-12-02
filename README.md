@@ -76,13 +76,19 @@ Supabase is optional. Without it, the app works as a guest and saves data in tha
 
    Supabase provides the function's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Keep the service-role key in Supabase, never in the app's environment file or browser code.
 
+   Apply either `supabase/profile.sql` or the consolidated migration before deploying the updated function; do not apply both setup paths. They add the server-only Storage tombstone, resumable folder cursor, and lease RPCs. Each function invocation handles a bounded batch, and the app continues invoking it until Storage is verified empty and Auth deletion succeeds. The tombstone remains active across failures and after deletion, preventing uploads from still-valid sessions. A timed-out lease can be reclaimed after it expires.
+
+   Before deploying account deletion, set the optional Edge Function secret `DELETE_ACCOUNT_ALLOWED_ORIGIN` to a comma-separated list of approved browser origins. If it is omitted, the function allows `https://the-last-button.vercel.app` and `http://localhost:5173`.
+
 Guest collections and profile data remain separate from account data after signing out. On sign-in, guest data is merged into the matching account collections and removed from local storage after a successful migration. Likes are independent of both Watched and the Watchlist. Streaks count consecutive UTC dates when the Movie of the Day is marked watched; random films do not count, and earlier watched films are not backfilled.
 
-Profile images are converted to WebP and stored in the public `profile-media` bucket. Letterboxd imports match titles and release years through TMDB; unmatched or already-saved films are skipped. Each CSV is limited to 5 MiB (5,242,880 bytes) and 500 unique title/year entries.
+Profile images are converted to WebP and stored in the public `profile-media` bucket. Public URLs allow image downloads, but the Storage policies do not grant anonymous object listing. The SQL setup scripts create the bucket with this configuration when absent, and fail rather than changing an existing bucket's visibility or upload restrictions. Letterboxd imports match titles and release years through TMDB; unmatched or already-saved films are skipped. Each CSV is limited to 5 MiB (5,242,880 bytes) and 500 unique title/year entries.
 
 ## Build and deploy
 
 Run `npm run build` to type-check and create the static production build in `dist/`. Deploy that output with a static hosting provider. Set the required `VITE_` environment variables in the host's build environment; Supabase is only needed if enabling account features. For account deletion, deploy the Supabase Edge Function separately as described above.
+
+The Content Security Policy allows the Supabase hostname configured in `index.html` and `vercel.json`. Production, Vercel Preview, and local builds must use that project URL; if separate Supabase projects are configured, allow only each exact project hostname in both policies rather than using a wildcard.
 
 ## TMDB attribution
 

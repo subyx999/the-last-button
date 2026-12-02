@@ -45,7 +45,10 @@ export interface MovieViewing {
 export interface MovieCollection {
   id: string
   name: string
+  description?: string
   movies: Movie[]
+  coverMovieId?: number
+  coverImage?: string
 }
 
 export type ThemePreference = 'light' | 'dark' | 'system'

@@ -23,11 +23,12 @@ import ProfileEditor from './components/ProfileEditor'
 import TasteProfileEditor from './components/TasteProfileEditor'
 import UsernameEditor from './components/UsernameEditor'
 import CinemaArchive from './components/CinemaArchive'
+import CollectionAddControl from './components/CollectionAddControl'
 import ArchiveFilmView from './components/ArchiveFilmView'
 import type { ArchiveSection } from './components/CinemaArchive'
 import { getMovieViewings } from './services/watchHistory'
 import { supabase, SUPABASE_SETUP_MESSAGE } from './services/supabase'
-import { EMPTY_TASTE_PROFILE, type Movie, type ThemePreference } from './types'
+import { EMPTY_TASTE_PROFILE, type Movie, type MovieCollection, type ThemePreference } from './types'
 
 type Screen = 'home' | 'discover' | 'watchlist' | 'watched' | 'detail' | 'archive-detail' | 'auth' | 'settings'
 type DiscoverMode = 'search' | 'genres'
@@ -118,7 +119,9 @@ function RatingStars({ rating, onRate, label, disabled }: {
             disabled={disabled}
             onClick={(event) => {
               const bounds = event.currentTarget.getBoundingClientRect()
-              const value = star - (event.clientX < bounds.left + bounds.width / 2 ? 0.5 : 0)
+              const value = event.detail === 0 || event.clientX >= bounds.left + bounds.width / 2
+                ? star
+                : star - 0.5
               onRate(rating === value ? null : value)
             }}
           >
@@ -127,6 +130,33 @@ function RatingStars({ rating, onRate, label, disabled }: {
         )
       })}
     </div>
+  )
+}
+
+function MovieCollectionAdder({ movie, collections, targetId, busy, loading, error, onTargetChange, onAdd, onCreate }: {
+  movie: Movie
+  collections: MovieCollection[]
+  targetId: string
+  busy: boolean
+  loading: boolean
+  error?: string
+  onTargetChange: (id: string) => void
+  onAdd: (movie: Movie) => void
+  onCreate: () => void
+}) {
+  if (loading || error || !collections.length) return null
+  return (
+    <CollectionAddControl
+      collections={collections}
+      targetId={targetId}
+      busy={busy}
+      loading={loading}
+      error={error}
+      showTargetSelector={false}
+      onTargetChange={onTargetChange}
+      onAdd={() => onAdd(movie)}
+      onCreate={onCreate}
+    />
   )
 }
 
@@ -159,6 +189,9 @@ function App() {
   const [pendingWatchedEditOnly, setPendingWatchedEditOnly] = useState(false)
   const [pendingWatchedViewingId, setPendingWatchedViewingId] = useState<string | undefined>(undefined)
   const [archiveSection, setArchiveSection] = useState<ArchiveSection>('overview')
+  const [collectionTargetId, setCollectionTargetId] = useState('')
+  const [collectionAddBusy, setCollectionAddBusy] = useState(false)
+  const [collectionAddFeedback, setCollectionAddFeedback] = useState<{ message: string; isError: boolean } | null>(null)
   const [favoriteSearch, setFavoriteSearch] = useState('')
   const [favoriteResults, setFavoriteResults] = useState<Movie[]>([])
   const [favoriteSearchBusy, setFavoriteSearchBusy] = useState(false)
@@ -191,6 +224,11 @@ function App() {
   const archiveDetailHistory = useRef(false)
   const archiveViewingId = useRef<string | undefined>(undefined)
   const authSubmitInFlight = useRef(false)
+  const collectionAddInFlight = useRef(false)
+  const reviewDialogRef = useRef<HTMLElement | null>(null)
+  const reviewReturnFocus = useRef<HTMLElement | null>(null)
+  const reviewDialogBusy = useRef(false)
+  reviewDialogBusy.current = busy
 
   useEffect(() => {
     const timeout = window.setTimeout(
@@ -211,7 +249,7 @@ function App() {
     clearError: clearSessionError,
     setError: setSessionError,
   } = useAuth()
-  const { profile, loading: profileLoading, error: profileError, loadError: profileLoadError, saveCollections, saveFavorites, saveTasteProfile, saveUsername, updateImage } = useProfile(user?.id)
+  const { profile, loading: profileLoading, error: profileError, loadError: profileLoadError, retry: retryProfile, saveCollections, saveCollectionCover, saveFavorites, saveTasteProfile, saveUsername, updateImage } = useProfile(user?.id)
   const { movies: watchlist, contains, toggle, loading: watchlistLoading, error: watchlistError, retry: retryWatchlist } = useWatchlist(user?.id)
   const {
     movies: watchedMovies,
@@ -252,7 +290,7 @@ function App() {
   const averageRating = ratedMovies.length
     ? (ratedMovies.reduce((total, movie) => total + movie.user_rating, 0) / ratedMovies.length).toFixed(1)
     : '—'
-  const tasteProfileReady = !profileLoading && !(user && profileError)
+  const tasteProfileReady = !profileLoading && !(user && profileLoadError)
   const activeTasteProfile = tasteProfileReady ? profile.tasteProfile : EMPTY_TASTE_PROFILE
   const tasteProfileConfigured = tasteProfileReady && isTasteProfileConfigured(activeTasteProfile)
 
@@ -304,6 +342,49 @@ function App() {
     window.addEventListener('popstate', handleArchiveHistory)
     return () => window.removeEventListener('popstate', handleArchiveHistory)
   }, [selected])
+
+  useEffect(() => {
+    const dialog = reviewDialogRef.current
+    if (!pendingWatchedMovie || !dialog) return
+    const activeDialog = dialog
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const getFocusableElements = () => [...activeDialog.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), textarea:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+    )]
+    getFocusableElements()[0]?.focus()
+
+    function handleDialogKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        if (!reviewDialogBusy.current) setPendingWatchedMovie(null)
+        return
+      }
+      if (event.key !== 'Tab') return
+
+      const focusableElements = getFocusableElements()
+      const first = focusableElements[0]
+      const last = focusableElements[focusableElements.length - 1]
+      if (!first || !last) {
+        event.preventDefault()
+        activeDialog.focus()
+      } else if (event.shiftKey && (document.activeElement === first || !activeDialog.contains(document.activeElement))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !activeDialog.contains(document.activeElement))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleDialogKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleDialogKeyDown)
+      document.body.style.overflow = previousOverflow
+      if (reviewReturnFocus.current?.isConnected) reviewReturnFocus.current.focus()
+      reviewReturnFocus.current = null
+    }
+  }, [pendingWatchedMovie?.id])
 
   useEffect(() => {
     const query = favoriteSearch.trim()
@@ -510,6 +591,7 @@ function App() {
   }
 
   function requestWatched(movie: Movie, editOnly = false, viewingId?: string) {
+    reviewReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const savedMovie = watchedMovies.find((saved) => saved.id === movie.id)
     const viewing = editOnly && viewingId && savedMovie
       ? getMovieViewings(savedMovie).find((item) => item.id === viewingId)
@@ -826,8 +908,21 @@ function App() {
     setDeleteBusy(true)
     clearSessionError()
     try {
-      const { error: deleteError } = await supabase.functions.invoke('delete-account')
-      if (deleteError) throw deleteError
+      while (true) {
+        const { data, error: deleteError } = await supabase.functions.invoke<{
+          status: string
+          retryAfterMs?: string
+        }>('delete-account')
+        if (deleteError) throw deleteError
+        if (data?.status === 'complete') break
+        if (data?.status !== 'pending') throw new Error('Account deletion returned an unexpected response.')
+        const retryAfterMs = Number(data.retryAfterMs)
+        const delay = Number.isFinite(retryAfterMs)
+          ? Math.min(5000, Math.max(250, retryAfterMs))
+          : 1000
+        await new Promise<void>((resolve) => window.setTimeout(resolve, delay))
+      }
+
       const { error: localSignOutError } = await supabase.auth.signOut({ scope: 'local' })
       if (localSignOutError) throw new Error('Your account was deleted, but this device could not clear the local session. Refresh this page.')
       setDeleteConfirm(false)
@@ -908,6 +1003,54 @@ function App() {
     }
   }
 
+  async function addMovieToCollection(movie: Movie) {
+    if (collectionAddInFlight.current) return
+    if (profileLoading) {
+      setCollectionAddFeedback({ message: 'Your collections are still loading. Try again in a moment.', isError: true })
+      return
+    }
+    if (user && profileLoadError) {
+      setCollectionAddFeedback({ message: profileLoadError, isError: true })
+      return
+    }
+    const target = profile.collections.find((collection) => collection.id === collectionTargetId) ?? profile.collections[0]
+    if (!target) {
+      setCollectionAddFeedback({ message: 'Create a collection before filing films.', isError: true })
+      return
+    }
+    if (target.movies.some((saved) => saved.id === movie.id)) {
+      setCollectionAddFeedback({ message: `${movie.title} is already in ${target.name}.`, isError: false })
+      return
+    }
+
+    collectionAddInFlight.current = true
+    setCollectionAddBusy(true)
+    setCollectionAddFeedback(null)
+    try {
+      const collections = profile.collections.map((collection) => collection.id === target.id
+        ? { ...collection, movies: [...collection.movies, movie] }
+        : collection)
+      const saved = await saveCollections(collections)
+      setCollectionAddFeedback(saved
+        ? { message: `ADDED TO ${target.name.toUpperCase()}.`, isError: false }
+        : { message: 'Film could not be saved to the collection. Check the profile error, then try again.', isError: true })
+    } catch (cause) {
+      setCollectionAddFeedback({
+        message: cause instanceof Error ? cause.message : 'Film could not be saved to the collection.',
+        isError: true,
+      })
+    } finally {
+      collectionAddInFlight.current = false
+      setCollectionAddBusy(false)
+    }
+  }
+
+  function openCollections() {
+    setArchiveSection('collections')
+    setScreen('auth')
+    setCollectionAddFeedback(null)
+  }
+
   function toggleGenre(genreId: number) {
     setSelectedGenreIds((current) => current.includes(genreId)
       ? current.filter((id) => id !== genreId)
@@ -983,6 +1126,7 @@ function App() {
         )}
       </div>
       {sessionError && <ErrorNotice message={sessionError} />}
+      {user && profileLoadError && <ErrorNotice message={profileLoadError} onRetry={retryProfile} disabled={profileLoading} />}
       {watchlistError && <ErrorNotice message={watchlistError} onRetry={retryWatchlist} disabled={watchlistLoading} />}
       {watchedError && <ErrorNotice message={watchedError} onRetry={retryWatched} disabled={watchedLoading} />}
       {likesError && <ErrorNotice message={likesError} onRetry={retryLikes} disabled={likesLoading} />}
@@ -1071,6 +1215,19 @@ function App() {
                   <span>02</span> GENRE MIX
                 </button>
               </div>
+              <div className="discovery-collection-tools">
+                <CollectionAddControl
+                  collections={profile.collections}
+                  targetId={collectionTargetId}
+                  busy={collectionAddBusy}
+                  loading={profileLoading}
+                  error={user ? profileLoadError : ''}
+                  showAddButton={false}
+                  onTargetChange={setCollectionTargetId}
+                  onCreate={openCollections}
+                />
+                {collectionAddFeedback && <p className={collectionAddFeedback.isError ? 'settings-inline-error' : 'settings-inline-status'} role={collectionAddFeedback.isError ? 'alert' : 'status'}>{collectionAddFeedback.isError && profileError ? profileError : collectionAddFeedback.message}</p>}
+              </div>
               {discoverMode === 'search' ? (
                 <>
                   <label className="discovery-label" htmlFor="movie-search">
@@ -1101,17 +1258,20 @@ function App() {
                               const released = isReleasedMovie(movie)
                               const releaseLabel = released ? yearOf(movie) : movie.release_date ? 'UPCOMING' : 'RELEASE DATE UNKNOWN'
                               return (
-                                <button className="discovery-card" key={movie.id} onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${released ? yearOf(movie) : releaseLabel}`}>
-                                  <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
-                                  {movie.poster_path
-                                    ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
-                                    : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
-                                  <span className="discovery-card-title">{movie.title}</span>
-                                  <span className="discovery-card-meta-row">
-                                    <span className={`discovery-card-meta${released ? '' : ' is-upcoming'}`}>{releaseLabel}</span>
-                                    <span className="discovery-card-rating">{movie.vote_average && movie.vote_average > 0 ? `${movie.vote_average.toFixed(1)} / 10` : 'UNRATED'}</span>
-                                  </span>
-                                </button>
+                                <article className="discovery-film-record" key={movie.id}>
+                                  <button className="discovery-card" onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${released ? yearOf(movie) : releaseLabel}`}>
+                                    <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
+                                    {movie.poster_path
+                                      ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
+                                      : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
+                                    <span className="discovery-card-title">{movie.title}</span>
+                                    <span className="discovery-card-meta-row">
+                                      <span className={`discovery-card-meta${released ? '' : ' is-upcoming'}`}>{releaseLabel}</span>
+                                      <span className="discovery-card-rating">{movie.vote_average && movie.vote_average > 0 ? `${movie.vote_average.toFixed(1)} / 10` : 'UNRATED'}</span>
+                                    </span>
+                                  </button>
+                                  <MovieCollectionAdder movie={movie} collections={profile.collections} targetId={collectionTargetId} busy={collectionAddBusy} loading={profileLoading} error={user ? profileLoadError : ''} onTargetChange={setCollectionTargetId} onAdd={(film) => { void addMovieToCollection(film) }} onCreate={openCollections} />
+                                </article>
                               )
                             })}
                           </div>
@@ -1142,17 +1302,20 @@ function App() {
                           </div>
                           <div className="discovery-results" aria-label="Recommended movies">
                             {discoveryRecommendations.map((movie, index) => (
-                              <button className="discovery-card" key={movie.id} onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${yearOf(movie)}`}>
-                                <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
-                                {movie.poster_path
-                                  ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
-                                  : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
-                                <span className="discovery-card-title">{movie.title}</span>
-                                <span className="discovery-card-meta-row">
-                                  <span className="discovery-card-meta">{yearOf(movie)}</span>
-                                  <span className="discovery-card-rating">{movie.vote_average && movie.vote_average > 0 ? `${movie.vote_average.toFixed(1)} / 10` : 'UNRATED'}</span>
-                                </span>
-                              </button>
+                              <article className="discovery-film-record" key={movie.id}>
+                                <button className="discovery-card" onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${yearOf(movie)}`}>
+                                  <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
+                                  {movie.poster_path
+                                    ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
+                                    : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
+                                  <span className="discovery-card-title">{movie.title}</span>
+                                  <span className="discovery-card-meta-row">
+                                    <span className="discovery-card-meta">{yearOf(movie)}</span>
+                                    <span className="discovery-card-rating">{movie.vote_average && movie.vote_average > 0 ? `${movie.vote_average.toFixed(1)} / 10` : 'UNRATED'}</span>
+                                  </span>
+                                </button>
+                                <MovieCollectionAdder movie={movie} collections={profile.collections} targetId={collectionTargetId} busy={collectionAddBusy} loading={profileLoading} error={user ? profileLoadError : ''} onTargetChange={setCollectionTargetId} onAdd={(film) => { void addMovieToCollection(film) }} onCreate={openCollections} />
+                              </article>
                             ))}
                           </div>
                           <button className="button button-secondary" type="button" onClick={() => { void loadMoreRecommendations() }} disabled={recommendationsBusy}>
@@ -1203,17 +1366,20 @@ function App() {
                       </div>
                       <div className="discovery-results" aria-label="Genre discovery results">
                         {genreResults.map((movie, index) => (
-                          <button className="discovery-card" key={movie.id} onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${yearOf(movie)}`}>
-                            <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
-                            {movie.poster_path
-                              ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
-                              : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
-                            <span className="discovery-card-title">{movie.title}</span>
-                            <span className="discovery-card-meta-row">
-                              <span className="discovery-card-meta">{yearOf(movie)}</span>
-                              <span className="discovery-card-rating">{movie.vote_average && movie.vote_average > 0 ? `${movie.vote_average.toFixed(1)} / 10` : 'UNRATED'}</span>
-                            </span>
-                          </button>
+                          <article className="discovery-film-record" key={movie.id}>
+                            <button className="discovery-card" onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${yearOf(movie)}`}>
+                              <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
+                              {movie.poster_path
+                                ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
+                                : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
+                              <span className="discovery-card-title">{movie.title}</span>
+                              <span className="discovery-card-meta-row">
+                                <span className="discovery-card-meta">{yearOf(movie)}</span>
+                                <span className="discovery-card-rating">{movie.vote_average && movie.vote_average > 0 ? `${movie.vote_average.toFixed(1)} / 10` : 'UNRATED'}</span>
+                              </span>
+                            </button>
+                            <MovieCollectionAdder movie={movie} collections={profile.collections} targetId={collectionTargetId} busy={collectionAddBusy} loading={profileLoading} error={user ? profileLoadError : ''} onTargetChange={setCollectionTargetId} onAdd={(film) => { void addMovieToCollection(film) }} onCreate={openCollections} />
+                          </article>
                         ))}
                       </div>
                     </>
@@ -1296,14 +1462,30 @@ function App() {
       )}
 
       {screen === 'archive-detail' && currentMovie && (
-        <ArchiveFilmView
-          movie={currentMovie}
-          personalMovie={archivePersonalMovie ?? currentMovie}
-          loading={busy}
-          onBack={returnFromDetail}
-          onOpenOriginal={openOriginalMovieFromArchive}
-          onEditReview={() => requestWatched(archivePersonalMovie ?? currentMovie, true, archiveViewingId.current)}
-        />
+        <>
+          <ArchiveFilmView
+            movie={currentMovie}
+            personalMovie={archivePersonalMovie ?? currentMovie}
+            loading={busy}
+            onBack={returnFromDetail}
+            onOpenOriginal={openOriginalMovieFromArchive}
+            onEditReview={() => requestWatched(archivePersonalMovie ?? currentMovie, true, archiveViewingId.current)}
+          />
+          <div className="archive-film-collection-actions">
+            <span className="micro-label">FILE THIS FILM IN A COLLECTION</span>
+            <CollectionAddControl
+              collections={profile.collections}
+              targetId={collectionTargetId}
+              busy={collectionAddBusy}
+              loading={profileLoading}
+              error={user ? profileLoadError : ''}
+              onTargetChange={setCollectionTargetId}
+              onAdd={() => { void addMovieToCollection(currentMovie) }}
+              onCreate={openCollections}
+            />
+            {collectionAddFeedback && <p className={collectionAddFeedback.isError ? 'settings-inline-error' : 'settings-inline-status'} role={collectionAddFeedback.isError ? 'alert' : 'status'}>{collectionAddFeedback.isError && profileError ? profileError : collectionAddFeedback.message}</p>}
+          </div>
+        </>
       )}
 
       {screen === 'detail' && currentMovie && (
@@ -1349,6 +1531,20 @@ function App() {
                 >
                   {pendingLikeIds.has(currentMovie.id) ? 'SAVING…' : hasLiked(currentMovie.id) ? '♥ LIKED' : '♡ LIKE'}
                 </button>
+              </div>
+              <div className="detail-collection-actions">
+                <span className="micro-label">FILE THIS FILM IN A COLLECTION</span>
+                <CollectionAddControl
+                  collections={profile.collections}
+                  targetId={collectionTargetId}
+                  busy={collectionAddBusy}
+                  loading={profileLoading}
+                  error={user ? profileLoadError : ''}
+                  onTargetChange={setCollectionTargetId}
+                  onAdd={() => { void addMovieToCollection(currentMovie) }}
+                  onCreate={openCollections}
+                />
+                {collectionAddFeedback && <p className={collectionAddFeedback.isError ? 'settings-inline-error' : 'settings-inline-status'} role={collectionAddFeedback.isError ? 'alert' : 'status'}>{collectionAddFeedback.isError && profileError ? profileError : collectionAddFeedback.message}</p>}
               </div>
             </div>
             {currentMovie.poster_path && <img className="detail-poster" src={imageUrl(currentMovie.poster_path)} alt={`${currentMovie.title} poster`} decoding="async" />}
@@ -1411,7 +1607,7 @@ function App() {
               </div>
               <span className="profile-identity-index">{user ? 'Button. / PERSONAL ARCHIVE' : 'LOCAL ARCHIVE / THIS BROWSER'}</span>
             </section>
-            {profileError && <p className="inline-error" role="alert">{profileError}</p>}
+            {profileError && profileError !== profileLoadError && <p className="inline-error" role="alert">{profileError}</p>}
             <CinemaArchive
               watchedMovies={watchedMovies}
               watchlistCount={watchlistError ? '—' : watchlist.length}
@@ -1425,10 +1621,12 @@ function App() {
               collections={profile.collections}
               section={archiveSection}
               onSectionChange={setArchiveSection}
-              loading={watchedLoading || profileLoading || streakLoading || Boolean(user && profileError)}
+              loading={watchedLoading || profileLoading || streakLoading}
               collectionsLoading={profileLoading}
               collectionsError={user ? profileLoadError : ''}
+              collectionsSaveError={user ? profileError : ''}
               onSaveCollections={saveCollections}
+              onSaveCollectionCover={saveCollectionCover}
               onOpenMovie={(movie) => { void openMovie(movie) }}
               onOpenWatchedMovie={(movie, viewingId) => { void openArchiveMovie(movie, viewingId) }}
               onOpenWatched={() => setScreen('watched')}
@@ -1462,14 +1660,14 @@ function App() {
               <TasteProfileEditor
                 tasteProfile={profile.tasteProfile}
                 disabled={!tasteProfileReady}
-                error={user ? profileError : ''}
+                error={user && profileError !== profileLoadError ? profileError : ''}
                 onSave={saveTasteProfile}
               />
               <section className="settings-profile-controls" aria-label="Profile picture, banner, and favourite films">
                 <ProfileEditor
                   profile={profile}
                   loading={profileLoading}
-                  error={profileError}
+                  error={profileError !== profileLoadError ? profileError : ''}
                   onSave={saveFavorites}
                   onUpload={updateImage}
                   search={favoriteSearch}
@@ -1493,7 +1691,7 @@ function App() {
                 username={profile.username}
                 fallbackUsername={user?.email?.split('@')[0] || 'CINEPHILE'}
                 disabled={profileLoading}
-                error={profileError}
+                error={profileError !== profileLoadError ? profileError : ''}
                 onSave={saveUsername}
               />
               {user && <>
@@ -1650,15 +1848,14 @@ function App() {
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !busy) setPendingWatchedMovie(null)
           }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !busy) setPendingWatchedMovie(null)
-          }}
         >
           <section
             className="review-modal"
+            ref={reviewDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="review-modal-title"
+            tabIndex={-1}
             style={pendingWatchedMovie.backdrop_path ? {
               backgroundImage: `linear-gradient(180deg, rgba(23,23,21,.78), rgba(23,23,21,.92)), url("${imageUrl(pendingWatchedMovie.backdrop_path, 'original')}")`,
             } : undefined}
