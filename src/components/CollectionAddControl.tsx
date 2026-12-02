@@ -34,13 +34,13 @@ export default function CollectionAddControl({
   return (
     <div className="collection-add-control">
       {showTargetSelector && <>
-        <label htmlFor="collection-add-target">FILE IN</label>
+        <label htmlFor="collection-add-target">ADD TO COLLECTION</label>
         <select id="collection-add-target" value={targetId || collections[0].id} onChange={(event) => onTargetChange(event.target.value)} disabled={busy}>
           {collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
         </select>
       </>}
       {showAddButton && <button className="collection-add-submit" type="button" onClick={onAdd} disabled={busy}>
-        {busy ? 'FILING…' : 'ADD TO LIST +'}
+        {busy ? 'ADDING…' : 'ADD TO LIST +'}
       </button>}
     </div>
   )

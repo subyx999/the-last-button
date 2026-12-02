@@ -31,16 +31,9 @@ export default function ArchiveFilmView({ movie, personalMovie, loading, onBack,
     <section className="archive-film-view" aria-labelledby="archive-film-title">
       <header className="archive-film-masthead">
         <button className="back-link archive-film-back" type="button" onClick={onBack}>← BACK TO YOUR ARCHIVE</button>
-        <div className="archive-film-masthead-mark">
-          <p className="eyebrow"><span className="red-mark">✳</span> PERSONAL ARCHIVE / VIEWING NOTE</p>
-          <span className="archive-film-number">TMDB RECORD / {String(movie.id).padStart(6, '0')}</span>
-        </div>
-        <span className="archive-film-issue">Button.<br />A PERSONAL VIEWING RECORD</span>
       </header>
       <div className="archive-film-titleband">
-        <span className="archive-film-side-index" aria-hidden="true">VIEWING NOTE / {String(movie.id).padStart(6, '0')}</span>
         <div className="archive-film-title-copy">
-          <span className="micro-label">A FILM YOU HAVE SEEN</span>
           <h1 id="archive-film-title">{movie.title}</h1>
           <div className="archive-film-specs" aria-label="Release year, runtime, and genres">
             <span>{yearOf(movie)}</span>
@@ -53,7 +46,6 @@ export default function ArchiveFilmView({ movie, personalMovie, loading, onBack,
 
       <div className="archive-film-layout">
         <div className="archive-film-artwork">
-          <span className="archive-film-artwork-label" aria-hidden="true">PLATE / {String(movie.id).padStart(6, '0')}</span>
           <button
             className="archive-film-poster"
             type="button"
@@ -64,9 +56,8 @@ export default function ArchiveFilmView({ movie, personalMovie, loading, onBack,
             {movie.poster_path
               ? <img src={imageUrl(movie.poster_path)} alt={`${movie.title} poster`} />
               : <span className="archive-film-poster-missing">NO<br />POSTER<br />AVAILABLE</span>}
-            <span className="archive-film-poster-caption">OPEN ORIGINAL FILM FILE ↗</span>
+            <span className="archive-film-poster-caption">VIEW FILM DETAILS ↗</span>
           </button>
-          <span className="archive-film-artwork-note" aria-hidden="true">POSTER / TMDB</span>
         </div>
 
         <div className="archive-film-editorial">
@@ -89,21 +80,19 @@ export default function ArchiveFilmView({ movie, personalMovie, loading, onBack,
             <button className="button button-dark archive-edit-note" type="button" onClick={onEditReview} disabled={loading}>
               {loading ? 'SAVING…' : personalMovie.user_review?.trim() || personalMovie.user_rating != null ? 'EDIT RATING & REVIEW' : 'ADD RATING & REVIEW'}
             </button>
-            <span className="archive-record-reference" aria-hidden="true">PERSONAL FILE / {String(movie.id).padStart(6, '0')}</span>
           </div>
         </div>
       </div>
-      {loading && <p className="archive-film-loading" role="status">OPENING THE FILM FILE…</p>}
+      {loading && <p className="archive-film-loading" role="status">LOADING FILM DETAILS…</p>}
       <section className="archive-film-notes" aria-labelledby="archive-film-about">
         <div>
-          <span className="micro-label">01 / THE FILM</span>
-          <h2 id="archive-film-about">The story,<br /><em>on record.</em></h2>
+          <h2 id="archive-film-about">Synopsis</h2>
         </div>
         <p>{movie.overview || 'No synopsis available from the archive.'}</p>
       </section>
       {(movie.tagline || movie.vote_average || movie.production_companies?.length || movie.production_countries?.length || movie.spoken_languages?.length || movie.credits?.cast?.length || trailer) && (
         <section className="archive-film-details" aria-label="Available movie details">
-          <span className="micro-label archive-film-facts-label">02 / AVAILABLE DETAILS</span>
+          <span className="micro-label archive-film-facts-label">MOVIE DETAILS</span>
           {movie.tagline && <p className="archive-film-tagline">“{movie.tagline}”</p>}
           <div className="archive-film-facts">
             <p><span className="micro-label">TMDB RATING</span>{movie.vote_average ? `${movie.vote_average.toFixed(1)} / 10` : 'UNRATED'}</p>

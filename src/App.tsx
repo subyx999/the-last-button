@@ -281,9 +281,6 @@ function App() {
     markTodayWatched,
     retry: retryStreak,
   } = useDailyStreak(user?.id, utcDate)
-  const dateLabel = new Intl.DateTimeFormat('en', {
-    weekday: 'long', day: '2-digit', month: 'long', timeZone: 'UTC',
-  }).format(new Date(`${utcDate}T00:00:00.000Z`))
   const ratedMovies = watchedMovies
     .filter((movie): movie is Movie & { user_rating: number } => movie.user_rating !== null && movie.user_rating !== undefined)
     .sort((a, b) => b.user_rating - a.user_rating)
@@ -538,7 +535,7 @@ function App() {
     }).catch((cause: unknown) => {
       if (active) {
         retryTarget.current = 'daily'
-        setError(cause instanceof Error ? cause.message : 'The transmission failed. Please try again.')
+        setError(cause instanceof Error ? cause.message : 'Something went wrong. Please try again.')
       }
     }).finally(() => {
       if (active) setLoading(false)
@@ -773,7 +770,7 @@ function App() {
         retryTarget.current = null
       } catch (cause) {
         retryTarget.current = 'daily'
-        setError(cause instanceof Error ? cause.message : 'The transmission failed. Please try again.')
+        setError(cause instanceof Error ? cause.message : 'Something went wrong. Please try again.')
       } finally {
         setLoading(false)
       }
@@ -1100,10 +1097,10 @@ function App() {
             DISCOVER
           </button>
           <button className={`watchlist-link ${screen === 'watchlist' ? 'is-current' : ''}`} onClick={() => setScreen('watchlist')}>
-            WATCHLIST <span className="watchlist-count">{watchlist.length.toString().padStart(2, '0')}</span>
+            WATCHLIST <span className="watchlist-count">{watchlist.length}</span>
           </button>
           <button className={`watchlist-link ${screen === 'watched' ? 'is-current' : ''}`} onClick={() => setScreen('watched')}>
-            WATCHED <span className="watchlist-count">{watchedMovies.length.toString().padStart(2, '0')}</span>
+            WATCHED <span className="watchlist-count">{watchedMovies.length}</span>
           </button>
           <button className={`watchlist-link ${screen === 'settings' ? 'is-current' : ''}`} onClick={() => setScreen('settings')}>
             SETTINGS
@@ -1118,7 +1115,6 @@ function App() {
       </header>
 
       <div className="date-strip">
-        <span>ISSUE 01 — {dateLabel.toUpperCase()}</span>
         {screen !== 'detail' && (
           <button className="date-strip-action" onClick={() => { void discoverRandom() }} disabled={busy || watchedLoading}>
             {busy ? 'ROLLING…' : watchedLoading ? 'LOADING…' : 'DRAW A RANDOM FILM'} <span aria-hidden="true">↗</span>
@@ -1141,15 +1137,8 @@ function App() {
         <>
           <section className="hero" aria-labelledby="daily-title">
             <div className="hero-copy">
-              <p className="eyebrow"><span className="red-mark">✳</span> TODAY'S TRANSMISSION / 001</p>
-              <h1 id="daily-title">Today's film.<br /><em>Chosen.</em></h1>
-              <p className="hero-deck">
-                {featured
-                  ? `Today's pick: ${featured.title} (${yearOf(featured)}).`
-                  : loading
-                    ? 'Loading today’s movie…'
-                    : 'Today’s movie could not be loaded.'}
-              </p>
+              <p className="eyebrow"><span className="red-mark">✳</span> TODAY'S FILM CHOSEN</p>
+              <h1 id="daily-title">{featured?.title ?? 'Today’s film'}</h1>
               <div className="hero-actions">
                 <button className="button button-dark" onClick={() => featured && openMovie(featured)} disabled={!featured || loading}>
                   {loading ? 'TUNING IN…' : 'VIEW TODAY’S PICK'} <span aria-hidden="true">↗</span>
@@ -1159,60 +1148,54 @@ function App() {
                 </button>
               </div>
               <div className="hero-footnote">
-                <span>DECISION AUTHORITY: REVOKED</span>
                 <span className="streak-count" aria-label={`${dailyStreak} day current streak, ${bestDailyStreak} day best streak`}>
                   STREAK {dailyStreak} / BEST {bestDailyStreak}
                 </span>
-                <span>01 / 01</span>
               </div>
             </div>
 
             <div className="poster-stage">
-              <div className="stage-index">FRAME<br />{featured ? String(featured.id).padStart(6, '0') : '———'}</div>
               <div className="poster-wrap">
                 {featured?.poster_path
                   ? <img src={imageUrl(featured.poster_path)} alt={`${featured.title} theatrical poster`} className="poster-image" fetchPriority="high" decoding="async" />
-                  : <div className="image-placeholder"><span>{loading ? 'FETCHING<br />A FEELING' : 'IMAGE<br />MISSING'}</span></div>}
-                <span className="poster-stamp">TODAY<br />ONLY</span>
+                  : <div className="image-placeholder"><span>{loading ? 'LOADING<br />POSTER' : 'POSTER<br />UNAVAILABLE'}</span></div>}
               </div>
-              <p className="poster-caption">THE DAILY PICK <span>— DO NOT OVERTHINK IT</span></p>
               <span className="orbit-mark" aria-hidden="true">✳</span>
             </div>
           </section>
 
-          <footer className="site-footer"><span>Button. © 2026</span><span>YOUR NEXT TWO HOURS HAVE BEEN CLAIMED.</span><span>DATA: TMDB ↗</span></footer>
+          <footer className="home-footer" aria-label="Site information">
+            <div className="home-footer-top">
+              <span className="home-footer-brand">Button. © 2026</span>
+              <span className="home-footer-source">DATA: TMDB ↗</span>
+            </div>
+          </footer>
         </>
       )}
 
       {screen === 'discover' && (
         <section className="secondary-screen discovery-screen" aria-labelledby="discovery-title">
           <header className="discovery-masthead">
-            <p className="eyebrow"><span className="red-mark">✳</span> INDEX 01 / THE UNSETTLED PICTURE ARCHIVE</p>
             <div className="discovery-heading">
               <div className="discovery-heading-main">
-                <span className="discovery-edition">A FIELD GUIDE TO WHAT COMES NEXT</span>
-                <h1 id="discovery-title"><span>Find a</span><br /><em>signal.</em></h1>
+                <h1 id="discovery-title"><span>Discover</span><br /><em>films.</em></h1>
               </div>
               <div className="discovery-heading-note">
-                <p>Not a recommendation engine. A loose thread through cinema, filed by title or feeling.</p>
-                <button className="back-link" onClick={returnHome}>← TODAY'S TRANSMISSION</button>
+                <button className="back-link" onClick={returnHome}>← BACK TO HOME</button>
               </div>
-              <span className="discovery-masthead-mark" aria-hidden="true">01<br />/ 24</span>
             </div>
           </header>
           <div className="discovery-workbench">
             <aside className="discovery-rail" aria-label="Archive information">
-              <span>Button.</span>
-              <span>EST. IN THE MOMENT</span>
-              <span>SEARCH / FILTER / WANDER</span>
+              <span>SEARCH &amp; FILTER</span>
             </aside>
             <div className="discovery-content">
               <div className="discovery-tabs" role="group" aria-label="Discovery method">
                 <button className={discoverMode === 'search' ? 'is-selected' : ''} onClick={() => setDiscoverMode('search')} aria-pressed={discoverMode === 'search'}>
-                  <span>01</span> TITLE SEARCH
+                  TITLE SEARCH
                 </button>
                 <button className={discoverMode === 'genres' ? 'is-selected' : ''} onClick={() => setDiscoverMode('genres')} aria-pressed={discoverMode === 'genres'}>
-                  <span>02</span> GENRE MIX
+                  GENRE MIX
                 </button>
               </div>
               <div className="discovery-collection-tools">
@@ -1230,9 +1213,7 @@ function App() {
               </div>
               {discoverMode === 'search' ? (
                 <>
-                  <label className="discovery-label" htmlFor="movie-search">
-                    <span>OPEN QUERY</span><span>ONE WORD IS ENOUGH</span>
-                  </label>
+                  <label className="discovery-label" htmlFor="movie-search">SEARCH FILMS</label>
                   <div className="discovery-search-row">
                     <input
                       id="movie-search"
@@ -1247,23 +1228,22 @@ function App() {
                   {movieSearch.trim() ? (
                     <>
                       {searchError && <ErrorNotice message={searchError} onRetry={() => setSearchRetry((count) => count + 1)} disabled={searchBusy} />}
-                      {searchBusy ? <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> ASKING THE ARCHIVE…</p> : searchResults.length ? (
+                      {searchBusy ? <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> SEARCHING…</p> : searchResults.length ? (
                         <>
                           <div className="discovery-results-heading">
-                            <span>RETURN / “{movieSearch.trim()}”</span>
-                            <span>{String(searchResults.length).padStart(2, '0')} FRAGMENTS</span>
+                            <span>RESULTS FOR “{movieSearch.trim()}”</span>
+                            <span>{searchResults.length} RESULTS</span>
                           </div>
                           <div className="discovery-results" aria-label="Movie search results">
-                            {searchResults.map((movie, index) => {
+                            {searchResults.map((movie) => {
                               const released = isReleasedMovie(movie)
                               const releaseLabel = released ? yearOf(movie) : movie.release_date ? 'UPCOMING' : 'RELEASE DATE UNKNOWN'
                               return (
                                 <article className="discovery-film-record" key={movie.id}>
                                   <button className="discovery-card" onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${released ? yearOf(movie) : releaseLabel}`}>
-                                    <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
                                     {movie.poster_path
                                       ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
-                                      : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
+                                      : <span className="discovery-poster-placeholder">NO IMAGE</span>}
                                     <span className="discovery-card-title">{movie.title}</span>
                                     <span className="discovery-card-meta-row">
                                       <span className={`discovery-card-meta${released ? '' : ' is-upcoming'}`}>{releaseLabel}</span>
@@ -1277,7 +1257,7 @@ function App() {
                           </div>
                         </>
                       ) : searchError ? null : (
-                        <p className="discovery-status" role="status">NO SIGNAL FOUND FOR THAT TITLE.</p>
+                        <p className="discovery-status" role="status">No films found for “{movieSearch.trim()}”.</p>
                       )}
                     </>
                   ) : (
@@ -1293,21 +1273,20 @@ function App() {
                         />
                       )}
                       {recommendationsBusy && !discoveryRecommendations.length ? (
-                        <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> FINDING YOUR NEXT FILM…</p>
+                        <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> LOADING RECOMMENDATIONS…</p>
                       ) : discoveryRecommendations.length ? (
                         <>
                           <div className="discovery-results-heading">
-                            <span>OPEN SIGNALS / FILMS TO FIND</span>
-                            <span>{String(discoveryRecommendations.length).padStart(2, '0')} FRAGMENTS</span>
+                            <span>RECOMMENDED FILMS</span>
+                            <span>{discoveryRecommendations.length} RESULTS</span>
                           </div>
                           <div className="discovery-results" aria-label="Recommended movies">
-                            {discoveryRecommendations.map((movie, index) => (
+                            {discoveryRecommendations.map((movie) => (
                               <article className="discovery-film-record" key={movie.id}>
                                 <button className="discovery-card" onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${yearOf(movie)}`}>
-                                  <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
                                   {movie.poster_path
                                     ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
-                                    : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
+                                    : <span className="discovery-poster-placeholder">NO IMAGE</span>}
                                   <span className="discovery-card-title">{movie.title}</span>
                                   <span className="discovery-card-meta-row">
                                     <span className="discovery-card-meta">{yearOf(movie)}</span>
@@ -1323,7 +1302,7 @@ function App() {
                           </button>
                         </>
                       ) : recommendationsError ? null : (
-                        <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> FINDING YOUR NEXT FILM…</p>
+                        <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> LOADING RECOMMENDATIONS…</p>
                       )}
                     </>
                   )}
@@ -1333,45 +1312,43 @@ function App() {
                   <div className="genre-toolbar">
                     <p className="discovery-label"><span>BUILD A GENRE MIX</span><span>FILMS MUST MATCH EVERY ACTIVE GENRE</span></p>
                     <div className="genre-selection-summary" aria-live="polite">
-                      <span>{selectedGenreIds.length ? `${String(selectedGenreIds.length).padStart(2, '0')} ACTIVE` : 'NO FILTERS'}</span>
+                      <span>{selectedGenreIds.length ? `${selectedGenreIds.length} ACTIVE` : 'NO FILTERS'}</span>
                       <button className="genre-clear" type="button" onClick={() => setSelectedGenreIds([])} disabled={!selectedGenreIds.length}>
                         CLEAR ALL <span aria-hidden="true">×</span>
                       </button>
                     </div>
                   </div>
-                  {genresLoading ? <p className="discovery-status" role="status">OPENING THE GENRE INDEX…</p> : genresError ? (
+                  {genresLoading ? <p className="discovery-status" role="status">LOADING GENRES…</p> : genresError ? (
                     <ErrorNotice message={genresError} onRetry={() => setGenresRetry((count) => count + 1)} disabled={genresLoading} />
                   ) : (
                     <div className="genre-filter-list" role="group" aria-label="Movie genres" aria-describedby="genre-filter-help">
                       <span id="genre-filter-help" className="sr-only">Select one or more genres. Results must include every selected genre.</span>
-                      {genres.map((genre, index) => (
+                      {genres.map((genre) => (
                         <button
                           key={genre.id}
                           className={`genre-filter${selectedGenreIds.includes(genre.id) ? ' is-selected' : ''}`}
                           onClick={() => toggleGenre(genre.id)}
                           aria-pressed={selectedGenreIds.includes(genre.id)}
                         >
-                          <span className="genre-filter-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                           {genre.name}
                         </button>
                       ))}
                     </div>
                   )}
                   {genreResultsError && <ErrorNotice message={genreResultsError} onRetry={() => setGenreResultsRetry((count) => count + 1)} disabled={genreResultsBusy} />}
-                  {genreResultsBusy ? <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> CROSS-REFERENCING THE INDEX…</p> : genreResults.length ? (
+                  {genreResultsBusy ? <p className="discovery-status" role="status"><span className="discovery-status-mark" aria-hidden="true">◌</span> FINDING MATCHING FILMS…</p> : genreResults.length ? (
                     <>
                       <div className="discovery-results-heading">
-                        <span>INTERSECTION / {selectedGenreIds.length} GENRE{selectedGenreIds.length === 1 ? '' : 'S'}</span>
-                        <span>{String(genreResults.length).padStart(2, '0')} FRAGMENTS</span>
+                        <span>MATCHES FOR {selectedGenreIds.length} GENRE{selectedGenreIds.length === 1 ? '' : 'S'}</span>
+                        <span>{genreResults.length} RESULTS</span>
                       </div>
                       <div className="discovery-results" aria-label="Genre discovery results">
-                        {genreResults.map((movie, index) => (
+                        {genreResults.map((movie) => (
                           <article className="discovery-film-record" key={movie.id}>
                             <button className="discovery-card" onClick={() => { void openMovie(movie) }} aria-label={`Open ${movie.title}, ${yearOf(movie)}`}>
-                              <span className="discovery-card-index" aria-hidden="true">{String(index + 1).padStart(3, '0')} / FILM</span>
                               {movie.poster_path
                                 ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" />
-                                : <span className="discovery-poster-placeholder">NO<br />IMAGE<br />ON FILE</span>}
+                                : <span className="discovery-poster-placeholder">NO IMAGE</span>}
                               <span className="discovery-card-title">{movie.title}</span>
                               <span className="discovery-card-meta-row">
                                 <span className="discovery-card-meta">{yearOf(movie)}</span>
@@ -1386,7 +1363,7 @@ function App() {
                   ) : genreResultsError ? null : selectedGenreIds.length ? (
                     <p className="discovery-status" role="status">NO RELEASED FILMS MATCH EVERY SELECTED GENRE.</p>
                   ) : (
-                    <p className="discovery-status">CHOOSE A GENRE TO START THE CROSS-REFERENCE.</p>
+                    <p className="discovery-status">Choose a genre to see matching films.</p>
                   )}
                 </>
               )}
@@ -1398,37 +1375,37 @@ function App() {
       {screen === 'watchlist' && (
         <section className="secondary-screen">
           <p className="eyebrow"><span className="red-mark">✳</span> PERSONAL ARCHIVE / {user ? 'SYNCED ACCOUNT' : 'LOCAL ONLY'}</p>
-          <div className="secondary-heading"><h1>Later,<br /><em>maybe.</em></h1><span>{watchlist.length.toString().padStart(2, '0')} FILMS SAVED</span></div>
+          <div className="secondary-heading"><h1>Watchlist</h1><span>{watchlist.length} FILMS SAVED</span></div>
           {watchlistLoading ? <div className="loading-line">Opening your saved films…</div> : watchlist.length ? (
             <div className="watchlist-grid">
-              {watchlist.map((movie, index) => (
+              {watchlist.map((movie) => (
                 <article className="watch-item" key={movie.id}>
                   <button className="watch-item-open" onClick={() => openMovie(movie)} aria-label={`Open ${movie.title}`}>
                     {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" /> : <div className="image-placeholder">NO<br />IMAGE</div>}
-                    <span className="watch-item-index">{String(index + 1).padStart(2, '0')} / {yearOf(movie)}</span>
+                    <span className="watch-item-year">{yearOf(movie)}</span>
                     <h2>{movie.title}</h2>
                   </button>
                   <button className="remove-button" onClick={() => { void toggle(movie) }} disabled={watchlistLoading} aria-label={`Remove ${movie.title} from watchlist`}>REMOVE ×</button>
                 </article>
               ))}
             </div>
-          ) : <div className="empty-state"><p>Nothing waiting in the wings.</p><span>Save a film from today's pick or a random discovery.</span><button className="text-button" onClick={returnHome}>BACK TO TODAY ↗</button></div>}
-          <button className="back-link" onClick={returnHome}>← BACK TO THE DAILY PICK</button>
+          ) : <div className="empty-state"><p>Your watchlist is empty.</p><span>Save a film from today’s pick or a random discovery.</span></div>}
+          <button className="back-link" onClick={returnHome}>← BACK TO HOME</button>
         </section>
       )}
 
       {screen === 'watched' && (
         <section className="secondary-screen">
           <p className="eyebrow"><span className="red-mark">✳</span> PERSONAL ARCHIVE / {user ? 'SYNCED ACCOUNT' : 'LOCAL ONLY'}</p>
-          <div className="secondary-heading"><h1>Already<br /><em>seen.</em></h1><span>{watchedMovies.length.toString().padStart(2, '0')} FILMS WATCHED</span></div>
+          <div className="secondary-heading"><h1>Watched films</h1><span>{watchedMovies.length} FILMS WATCHED</span></div>
           <p className="account-description watched-intro">Saved here so random picks can skip films you’ve already seen.</p>
           {watchedLoading ? <div className="loading-line">Opening your watched films…</div> : watchedMovies.length ? (
             <div className="watchlist-grid">
-              {watchedMovies.map((movie, index) => (
+              {watchedMovies.map((movie) => (
                 <article className="watch-item" key={movie.id}>
                   <button className="watch-item-open" onClick={() => { void openArchiveMovie(movie) }} aria-label={`Open ${movie.title}`}>
                     {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" /> : <div className="image-placeholder">NO<br />IMAGE</div>}
-                    <span className="watch-item-index">{String(index + 1).padStart(2, '0')} / {yearOf(movie)}</span>
+                    <span className="watch-item-year">{yearOf(movie)}</span>
                     <h2>{movie.title}</h2>
                   </button>
                   <RatingStars
@@ -1456,8 +1433,8 @@ function App() {
                 </article>
               ))}
             </div>
-          ) : <div className="empty-state"><p>No films marked watched yet.</p><span>Mark a film watched to keep it out of future random picks.</span><button className="text-button" onClick={returnHome}>BACK TO TODAY ↗</button></div>}
-          <button className="back-link" onClick={returnHome}>← BACK TO THE DAILY PICK</button>
+          ) : <div className="empty-state"><p>No films marked watched yet.</p><span>Mark a film watched to keep it out of future random picks.</span></div>}
+          <button className="back-link" onClick={returnHome}>← BACK TO HOME</button>
         </section>
       )}
 
@@ -1493,7 +1470,6 @@ function App() {
           <button className="back-link" onClick={returnFromDetail}>← BACK</button>
           <div className="detail-hero" style={currentMovie.backdrop_path ? { backgroundImage: `linear-gradient(90deg, #171715 0%, rgba(23,23,21,.86) 45%, rgba(23,23,21,.24) 100%), url("${imageUrl(currentMovie.backdrop_path, 'original')}")` } : undefined}>
             <div className="detail-copy">
-              <p className="eyebrow">FILM FILE / {String(currentMovie.id).padStart(6, '0')}</p>
               <h1>{currentMovie.title}<sup>{yearOf(currentMovie)}</sup></h1>
               {currentMovie.tagline && <p className="detail-tagline">“{currentMovie.tagline}”</p>}
               <div className="detail-meta">
@@ -1549,10 +1525,9 @@ function App() {
             </div>
             {currentMovie.poster_path && <img className="detail-poster" src={imageUrl(currentMovie.poster_path)} alt={`${currentMovie.title} poster`} decoding="async" />}
           </div>
-          {busy && <div className="loading-line">Opening the film file…</div>}
+          {busy && <div className="loading-line">Loading film details…</div>}
           <div className="detail-columns">
             <section className="detail-fact">
-              <span className="micro-label">A NOTE FROM THE ARCHIVE / METADATA</span>
               <p>{metadataNote(currentMovie)}</p>
               {trailer ? (
                 <a className="button button-trailer" href={`https://www.youtube.com/watch?v=${trailer.key}`} target="_blank" rel="noreferrer">
@@ -1562,8 +1537,8 @@ function App() {
                 <p className="trailer-unavailable">NO TRAILER LISTED</p>
               )}
             </section>
-            <section><span className="micro-label">THE PEOPLE</span><h2>In the frame.</h2><p className="cast-list">{currentMovie.credits?.cast?.slice(0, 8).map((person) => `${person.name} as ${person.character}`).join(' · ') || 'Cast details not available.'}</p>
-              {currentMovie.credits?.crew?.find((person) => person.job === 'Director') && <p className="crew-line">DIRECTED BY / {currentMovie.credits.crew.find((person) => person.job === 'Director')?.name}</p>}
+            <section><h2>Cast &amp; crew</h2><p className="cast-list">{currentMovie.credits?.cast?.slice(0, 8).map((person) => `${person.name} as ${person.character}`).join(' · ') || 'Cast details not available.'}</p>
+              {currentMovie.credits?.crew?.find((person) => person.job === 'Director') && <p className="crew-line">DIRECTED BY {currentMovie.credits.crew.find((person) => person.job === 'Director')?.name}</p>}
             </section>
           </div>
           <div className="detail-extras">
@@ -1576,22 +1551,20 @@ function App() {
 
       {(screen === 'auth' || screen === 'settings') && (
         <section className={`secondary-screen ${screen === 'settings' ? 'settings-screen' : 'profile-screen'}`}>
-          <p className="eyebrow"><span className="red-mark">✳</span> {screen === 'settings' ? 'SETTINGS / ACCOUNT & PREFERENCES' : user ? 'YOUR PROFILE' : screen === 'auth' ? 'GUEST / PERSONAL ARCHIVE' : 'SIGN IN / CREATE ACCOUNT'}</p>
+          {screen === 'auth' && <p className="eyebrow"><span className="red-mark">✳</span> {user ? 'PROFILE' : 'GUEST PROFILE'}</p>}
           {screen === 'settings' && !passwordRecovery && !passwordRecoveryError && (
             <div className="secondary-heading settings-page-heading">
-              <h1>Settings,<br /><em>in order.</em></h1>
+              <h1>Settings</h1>
               <span>{user ? 'ACCOUNT CONTROL' : 'GUEST / THIS BROWSER'}</span>
             </div>
           )}
           {screen === 'auth' && !passwordRecovery && !passwordRecoveryError && (
             <div className="secondary-heading profile-page-heading">
               <h1>Your cinema<br /><em>archive.</em></h1>
-              <span>{user ? 'PERSONAL ARCHIVE' : 'GUEST / THIS BROWSER'}</span>
             </div>
           )}
           {screen === 'auth' && !passwordRecovery && !passwordRecoveryError && (
             <>
-            <p className="profile-section-label">PROFILE / PERSONAL ARCHIVE</p>
             <section className="profile-identity" style={profile.banner ? {
               backgroundImage: `linear-gradient(90deg, rgba(23,23,21,.78), rgba(23,23,21,.38)), url("${profileImageUrl(profile.banner)}")`,
             } : undefined}>
@@ -1600,12 +1573,11 @@ function App() {
                   ? <img className="profile-avatar" src={profileImageUrl(profile.avatar)} alt="Your profile picture" />
                   : <div className="profile-avatar profile-avatar-placeholder" aria-hidden="true">◉</div>}
                 <div>
-                  <span className="micro-label">YOUR FILM PROFILE</span>
-                  <h2>{profile.username || user?.email?.split('@')[0] || 'GUEST CINEPHILE'}</h2>
+                  <h2>{profile.username || user?.email?.split('@')[0] || 'GUEST'}</h2>
                   <p>{profile.favorites.length} / 4 FAVOURITE FILMS</p>
                 </div>
               </div>
-              <span className="profile-identity-index">{user ? 'Button. / PERSONAL ARCHIVE' : 'LOCAL ARCHIVE / THIS BROWSER'}</span>
+              <span className="profile-identity-sync-status">{user ? 'SYNCED ACCOUNT' : 'LOCAL / THIS BROWSER'}</span>
             </section>
             {profileError && profileError !== profileLoadError && <p className="inline-error" role="alert">{profileError}</p>}
             <CinemaArchive
@@ -1639,8 +1611,7 @@ function App() {
             <>
               <section className="settings-appearance" aria-labelledby="appearance-title">
                 <div>
-                  <span className="micro-label">APPEARANCE / GLOBAL</span>
-                  <h2 id="appearance-title">Choose your<br /><em>light.</em></h2>
+                  <h2 id="appearance-title">Appearance</h2>
                 </div>
                 <label className="settings-theme-field" htmlFor="theme-preference">
                   <span>THEME PREFERENCE</span>
@@ -1682,11 +1653,9 @@ function App() {
           {screen === 'settings' && user && !passwordRecovery && !passwordRecoveryError && (
             <section className="settings-account-section" aria-labelledby="account-details-title">
               <div className="settings-section-heading">
-                <span className="micro-label">ACCOUNT / SIGN-IN & ACCESS</span>
                 <h2 id="account-details-title">Account<br /><em>details.</em></h2>
               </div>
               <div className="account-panel">
-              <span className="micro-label">YOUR IDENTITY</span>
               <UsernameEditor
                 username={profile.username}
                 fallbackUsername={user?.email?.split('@')[0] || 'CINEPHILE'}
@@ -1721,7 +1690,6 @@ function App() {
             <>
               <section className="settings-account-section" aria-labelledby="account-details-title">
               <div className="settings-section-heading">
-                <span className="micro-label">ACCOUNT / SECURE RESET</span>
                 <h2 id="account-details-title">Reset your<br /><em>password.</em></h2>
               </div>
               <div className="account-panel">
@@ -1743,11 +1711,9 @@ function App() {
             <>
               <section className="settings-account-section" aria-labelledby="account-details-title">
               <div className="settings-section-heading">
-                <span className="micro-label">ACCOUNT / SIGN-IN & ACCESS</span>
-                <h2 id="account-details-title">{authMode === 'reset-password' ? <>Reset your<br /><em>password.</em></> : <>Sign in or<br /><em>join us.</em></>}</h2>
+                <h2 id="account-details-title">{authMode === 'reset-password' ? <>Reset your<br /><em>password.</em></> : <>Sign in or<br /><em>create an account.</em></>}</h2>
               </div>
               <div className="account-panel">
-                {!passwordRecoveryError && <p className="micro-label">GUEST MODE ALWAYS AVAILABLE</p>}
                 {passwordRecoveryError && <p className="inline-error" role="alert">{passwordRecoveryError}</p>}
                 <p className="account-description">
                   {authMode === 'reset-password'
@@ -1806,12 +1772,10 @@ function App() {
           {screen === 'settings' && !passwordRecovery && !passwordRecoveryError && (
             <section className="diary-import-settings" aria-labelledby="diary-import-title">
               <div className="settings-section-heading">
-                <span className="micro-label">WATCHED FILMS / TRANSFER</span>
                 <h2 id="diary-import-title">Diary<br /><em>import.</em></h2>
               </div>
               <div className="diary-import">
               <div>
-                <span className="micro-label">LETTERBOXD DIARY IMPORT</span>
                 <p>Bring your watched films over from a Letterboxd diary CSV. Only unique title-and-year matches are added; imports do not change your daily streak.</p>
               </div>
               <label className={`button button-dark diary-import-button${diaryImportBusy || watchedLoading ? ' is-disabled' : ''}`}>
@@ -1861,7 +1825,6 @@ function App() {
             } : undefined}
           >
             <button className="review-modal-close" type="button" onClick={() => setPendingWatchedMovie(null)} disabled={busy} aria-label="Close rating and review" autoFocus>×</button>
-            <p className="eyebrow"><span className="red-mark">✳</span> LOG</p>
             <h2 id="review-modal-title">{pendingWatchedMovie.title}</h2>
             <p className="review-modal-film"><span>RELEASED</span> {yearOf(pendingWatchedMovie)}</p>
             <div className="review-modal-rating">
@@ -1912,15 +1875,17 @@ function App() {
           </section>
         </div>
       )}
-      <footer className="tmdb-attribution" aria-label="TMDB attribution">
-        <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="The Movie Database (TMDB)">
-          <img src="/tmdb-logo.svg" alt="The Movie Database (TMDB)" />
-        </a>
-        <div className="tmdb-copy">
-          <p>This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
-          <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noreferrer">Official TMDB logo and attribution guidance ↗</a>
-        </div>
-      </footer>
+      {screen !== 'home' && (
+        <footer className="tmdb-attribution" aria-label="TMDB attribution">
+          <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="The Movie Database (TMDB)">
+            <img src="/tmdb-logo.svg" alt="The Movie Database (TMDB)" />
+          </a>
+          <div className="tmdb-copy">
+            <p>This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+            <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noreferrer">Official TMDB logo and attribution guidance ↗</a>
+          </div>
+        </footer>
+      )}
     </main>
   )
 }

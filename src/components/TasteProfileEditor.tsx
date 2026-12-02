@@ -90,11 +90,11 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
     try {
       const saved = await onSave(draft)
       setFeedback(saved
-        ? { message: 'TASTE FILE SAVED.', isError: false }
-        : { message: 'THE TASTE FILE COULD NOT BE SAVED.', isError: true })
+        ? { message: 'PREFERENCES SAVED.', isError: false }
+        : { message: 'Could not save preferences.', isError: true })
     } catch (cause) {
       setFeedback({
-        message: cause instanceof Error ? cause.message : 'The taste file could not be saved.',
+        message: cause instanceof Error ? cause.message : 'Could not save preferences.',
         isError: true,
       })
     } finally {
@@ -106,16 +106,15 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
     <section className="taste-editor" aria-labelledby="taste-profile-title">
       <header className="taste-editor-heading">
         <div>
-          <span className="micro-label">SETTINGS / PERSONAL CATALOGUE</span>
           <h2 id="taste-profile-title">Taste<br /><em>profile.</em></h2>
         </div>
-        <p>These preferences shape random picks. They never alter the daily transmission or your Discover searches.</p>
+        <p>These preferences affect random picks only, not the daily film or Discover results.</p>
       </header>
       <form className="taste-form" onSubmit={(event) => { void submit(event) }}>
         <fieldset className="taste-fieldset" disabled={disabled || genresLoading || saving}>
           <legend>PREFERRED GENRES <span>— ANY SELECTED GENRE</span></legend>
           {genresLoading ? (
-            <p className="settings-inline-status" role="status">OPENING THE GENRE INDEX…</p>
+            <p className="settings-inline-status" role="status">LOADING GENRES…</p>
           ) : genresError ? (
             <div className="taste-genre-error" role="alert">
               <span>{genresError}</span>
@@ -139,13 +138,9 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
           )}
         </fieldset>
 
-        <fieldset className="taste-fieldset" disabled={disabled || genresLoading || saving}>
-          <legend>GENRES TO AVOID <span>— ALWAYS EXCLUDED</span></legend>
-          {genresLoading ? (
-            <p className="settings-inline-status" role="status">OPENING THE GENRE INDEX…</p>
-          ) : genresError ? (
-            <p className="settings-inline-error" role="status">Genre options are unavailable while the index is offline.</p>
-          ) : (
+        {!genresLoading && !genresError && (
+          <fieldset className="taste-fieldset" disabled={disabled || saving}>
+            <legend>GENRES TO AVOID <span>— ALWAYS EXCLUDED</span></legend>
             <div className="taste-genre-list taste-genre-list-disliked">
               {genres.map((genre) => (
                 <label className="taste-genre-option" key={genre.id}>
@@ -158,8 +153,8 @@ export default function TasteProfileEditor({ tasteProfile, disabled, error, onSa
                 </label>
               ))}
             </div>
-          )}
-        </fieldset>
+          </fieldset>
+        )}
 
         <div className="taste-preference-row">
           <label className="taste-select-field" htmlFor="taste-release-period">

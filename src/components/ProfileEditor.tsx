@@ -128,7 +128,6 @@ export default function ProfileEditor({
   return (
     <section className="profile-editor">
       <div className="profile-editor-heading">
-        <span className="micro-label">MAKE IT YOURS</span>
         <h2>Profile picture<br /><em>&amp; banner.</em></h2>
       </div>
       <p className="account-description">Images are resized to WebP before upload. Maximum source size: 10 MB.</p>
@@ -163,8 +162,7 @@ export default function ProfileEditor({
         </label>
       </div>
       <div className="profile-editor-heading profile-favorite-editor-heading">
-        <span className="micro-label">CURATE FOUR FAVOURITES</span>
-        <h2>Pick your<br /><em>canon.</em></h2>
+        <h2>Favourite films.</h2>
       </div>
       <label className="profile-search-label" htmlFor="favorite-movie-search">SEARCH TMDB</label>
       <input
@@ -179,7 +177,7 @@ export default function ProfileEditor({
         placeholder="Film title…"
         disabled={loading || busy}
       />
-      {searching && <p className="diary-import-status" role="status">SEARCHING THE ARCHIVE…</p>}
+      {searching && <p className="diary-import-status" role="status">SEARCHING MOVIES…</p>}
       {searchError && <p className="diary-import-error" role="alert">{searchError}</p>}
       {search.trim().length >= 2 && !searching && !results.length && !searchError && (
         <p className="diary-import-status" role="status">No matching films found.</p>
@@ -203,7 +201,7 @@ export default function ProfileEditor({
               >
                 {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" /> : <span className="profile-favorite-placeholder">NO<br />IMAGE</span>}
                 <span><strong>{movie.title}</strong><small>{yearOf(movie)}</small></span>
-                <span className="profile-search-result-action">{isFavorite ? 'ADDED' : isAtLimit ? 'FOUR FILED' : 'ADD +'}</span>
+                <span className="profile-search-result-action">{isFavorite ? 'ADDED' : isAtLimit ? 'LIMIT REACHED' : 'ADD +'}</span>
               </button>
             )
           })}
@@ -211,9 +209,9 @@ export default function ProfileEditor({
       )}
       {feedback && <p className={feedback.isError ? 'diary-import-error' : 'diary-import-status'} role={feedback.isError ? 'alert' : 'status'}>{feedback.message}</p>}
       <div className="profile-favorite-edit-list" aria-label={`Favourite movies, ${profile.favorites.length} of 4 selected`}>
-        {profile.favorites.map((movie, index) => (
+        {profile.favorites.map((movie) => (
           <div className="profile-favorite-edit" key={movie.id}>
-            <span>0{index + 1}</span><strong>{movie.title}</strong><span>{yearOf(movie)}</span>
+            <strong>{movie.title}</strong><span>{yearOf(movie)}</span>
             <button
               type="button"
               disabled={loading || busy}
@@ -223,7 +221,7 @@ export default function ProfileEditor({
           </div>
         ))}
       </div>
-      <p className="profile-favorite-count" aria-live="polite">{profile.favorites.length} / 4 FAVOURITES FILED</p>
+      <p className="profile-favorite-count" aria-live="polite">{profile.favorites.length} OF 4 FAVOURITES SELECTED</p>
     </section>
   )
 }

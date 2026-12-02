@@ -359,7 +359,7 @@ export default function CinemaArchive({
   return (
     <section className="cinema-archive" aria-label="Personal cinema archive">
       <nav className="archive-navigation" aria-label="Archive sections">
-        {SECTIONS.map((item, index) => (
+        {SECTIONS.map((item) => (
           <button
             type="button"
             className={section === item.id ? 'is-current' : ''}
@@ -367,7 +367,7 @@ export default function CinemaArchive({
             aria-pressed={section === item.id}
             onClick={() => onSectionChange(item.id)}
           >
-            <span>{String(index + 1).padStart(2, '0')}</span>{item.label}
+            {item.label}
           </button>
         ))}
       </nav>
@@ -377,8 +377,8 @@ export default function CinemaArchive({
           <div className="archive-overview-featured">
             <div className="archive-overview-favourites">
               <div className="profile-favorites-heading">
-                <div><span className="micro-label">FOUR FILMS THAT STAY</span><h2>The favourites.</h2></div>
-                <button className="text-button" type="button" onClick={() => onSectionChange('favourites')}>OPEN CANON ↗</button>
+                <h2>Favourite films.</h2>
+                <button className="text-button" type="button" onClick={() => onSectionChange('favourites')}>VIEW ALL FAVOURITES ↗</button>
               </div>
               <div className="profile-favorites-grid">
                 {favorites.length ? favorites.map((movie) => (
@@ -386,13 +386,12 @@ export default function CinemaArchive({
                     {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" /> : <span className="profile-favorite-placeholder">NO<br />IMAGE</span>}
                     <span className="profile-favorite-title">{movie.title}</span><span className="profile-favorite-year">{yearOf(movie)}</span>
                   </button>
-                )) : <p className="profile-top-films-empty">Choose up to four favourite films in Settings → Make it yours.</p>}
+                )) : <p className="profile-top-films-empty">Choose up to four favourite films in Settings.</p>}
               </div>
             </div>
             <section className="profile-favorites profile-recent-films" aria-labelledby="profile-recent-title">
               <div className="profile-favorites-heading">
                 <div>
-                  <span className="micro-label">FRESH FROM THE ARCHIVE</span>
                   <h2 id="profile-recent-title">Recently watched.</h2>
                 </div>
                 <button className="text-button" type="button" onClick={onOpenWatched} disabled={!watchedMovies.length}>OPEN WATCHED ↗</button>
@@ -419,40 +418,37 @@ export default function CinemaArchive({
             </section>
           </div>
           <header className="archive-section-heading archive-overview-print-heading">
-            <span className="micro-label">A RECORD OF YOUR TASTE</span>
-            <h2>Your film<br /><em>print.</em></h2>
+            <h2>Your archive summary.</h2>
           </header>
-          {loading ? <p className="profile-film-print-loading" role="status">DEVELOPING YOUR ARCHIVE…</p> : (
+          {loading ? <p className="profile-film-print-loading" role="status">LOADING ARCHIVE…</p> : (
             <>
               <div className="profile-stat-grid archive-stat-grid">
-                <div className="profile-stat"><strong>{watchedMovies.length}</strong><span>FILMS SEEN</span></div>
-                <div className="profile-stat"><strong>{watchlistCount}</strong><span>WAITING IN THE WINGS</span></div>
+                <div className="profile-stat"><strong>{watchedMovies.length}</strong><span>WATCHED FILMS</span></div>
+                <div className="profile-stat"><strong>{watchlistCount}</strong><span>WATCHLIST</span></div>
                 <div className="profile-stat"><strong>{averageRating}</strong><span>AVG. RATING / 5</span></div>
                 <div className="profile-stat"><strong>{ratedCount}</strong><span>FILMS RATED</span></div>
-                <div className="profile-stat"><strong>{likedCount}</strong><span>IN YOUR HEART</span></div>
+                <div className="profile-stat"><strong>{likedCount}</strong><span>LIKED FILMS</span></div>
                 <div className="profile-stat"><strong>{currentStreak} / {bestStreak}</strong><span>STREAK / BEST</span></div>
               </div>
               <div className="archive-overview-lower">
                 <section className="archive-genre-note" aria-labelledby="archive-genres-title">
-                  <span className="micro-label">GENRES IN YOUR WATCHED FILE</span>
-                  <h3 id="archive-genres-title">Frequent<br /><em>company.</em></h3>
+                  <h3 id="archive-genres-title">Most watched genres.</h3>
                   {favoriteGenres.length
-                    ? <ol>{favoriteGenres.map(([name, count], index) => <li key={name}><span>0{index + 1}</span><strong>{name}</strong><small>{count} {count === 1 ? 'FILM' : 'FILMS'}</small></li>)}</ol>
-                    : <p>Genre notes appear when watched film details include them.</p>}
+                    ? <ol>{favoriteGenres.map(([name, count]) => <li key={name}><strong>{name}</strong><small>{count} {count === 1 ? 'FILM' : 'FILMS'}</small></li>)}</ol>
+                    : <p>Genre details are unavailable for watched films.</p>}
                 </section>
                 <section className="archive-top-films" aria-labelledby="archive-top-films-title">
-                  <span className="micro-label">YOUR HIGHEST-RATED</span>
-                  <h3 id="archive-top-films-title">The top<br /><em>three.</em></h3>
+                  <h3 id="archive-top-films-title">Top-rated films.</h3>
                   {topRatedMovies.length ? (
                     <div className="profile-top-films-list">
-                      {topRatedMovies.map((movie, index) => (
+                      {topRatedMovies.map((movie) => (
                           <button className="profile-top-film" type="button" key={movie.id} onClick={() => onOpenMovie(movie)}>
                             {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" /> : <span className="profile-top-film-placeholder">NO<br />IMAGE</span>}
-                            <span className="profile-top-film-copy"><span className="profile-top-film-rank">0{index + 1} / {movie.user_rating} ★</span><strong>{movie.title}</strong><span>{yearOf(movie)}</span></span>
+                            <span className="profile-top-film-copy"><span className="profile-top-film-rating">{movie.user_rating} / 5 ★</span><strong>{movie.title}</strong><span>{yearOf(movie)}</span></span>
                           </button>
                         ))}
                     </div>
-                  ) : <p className="profile-top-films-empty">{watchedMovies.length ? 'Rate a watched film to start your personal top three.' : 'Mark films watched to build your film print.'}</p>}
+                  ) : <p className="profile-top-films-empty">{watchedMovies.length ? 'Rate watched films to see them here.' : 'Mark films as watched to see your top-rated films.'}</p>}
                 </section>
               </div>
             </>
@@ -463,17 +459,17 @@ export default function CinemaArchive({
       {section === 'watched' && (
         <section className="archive-film-section" aria-labelledby="archive-watched-title">
           <header className="archive-section-heading archive-list-heading">
-            <div><span className="micro-label">THE VIEWING RECORD / {watchedMovies.length} FILMS</span><h2 id="archive-watched-title">Watched<br /><em>films.</em></h2></div>
-            <label className="archive-sort-field" htmlFor="archive-watched-sort"><span>SORT THE FILE</span><select id="archive-watched-sort" value={sort} onChange={(event) => setSort(event.target.value as WatchedSort)}>
+            <div><span className="micro-label">{watchedMovies.length} FILMS</span><h2 id="archive-watched-title">Watched<br /><em>films.</em></h2></div>
+            <label className="archive-sort-field" htmlFor="archive-watched-sort"><span>SORT BY</span><select id="archive-watched-sort" value={sort} onChange={(event) => setSort(event.target.value as WatchedSort)}>
               <option value="recent">Recently watched</option><option value="oldest">Oldest watched</option><option value="highest">Highest rated</option><option value="lowest">Lowest rated</option>
             </select></label>
           </header>
           {loading ? <p className="profile-film-print-loading" role="status">OPENING THE WATCHED FILE…</p> : sortedWatched.length ? (
             <div className="archive-film-grid">
-              {sortedWatched.map((movie, index) => (
+              {sortedWatched.map((movie) => (
                 <article className="archive-film-card" key={movie.id}>
                   {poster(movie, onOpenWatchedMovie)}
-                  <span className="archive-film-index">{String(index + 1).padStart(3, '0')} / {yearOf(movie)}</span>
+                  <span className="archive-film-year">{yearOf(movie)}</span>
                   <h3><button className="archive-film-title" type="button" onClick={() => onOpenWatchedMovie(movie)}>{movie.title}</button></h3>
                   <p className="archive-film-meta">{movie.user_rating == null ? 'NOT RATED' : `${movie.user_rating} / 5 ★`}{watchedDate(movie) && ` · ${watchedDate(movie)}`}</p>
                   {movie.user_review?.trim() && <p className="archive-film-review">{movie.user_review}</p>}
@@ -488,7 +484,7 @@ export default function CinemaArchive({
         <section className="archive-film-section archive-diary" aria-labelledby="archive-diary-title">
           <header className="archive-section-heading archive-list-heading archive-diary-heading">
             <div>
-              <span className="micro-label">A CHRONOLOGY OF YOUR VIEWINGS / {diary.count} ENTRIES</span>
+              <span className="micro-label">{diary.count} ENTRIES</span>
               <h2 id="archive-diary-title">Film<br /><em>diary.</em></h2>
             </div>
             <div className="archive-diary-filters">
@@ -510,16 +506,16 @@ export default function CinemaArchive({
               </label>
             </div>
           </header>
-          {loading ? <p className="profile-film-print-loading" role="status">TURNING THE PAGES…</p> : diary.count ? (
+          {loading ? <p className="profile-film-print-loading" role="status">LOADING DIARY…</p> : diary.count ? (
             <div className="archive-diary-timeline">
               {diary.groups.map((group) => (
                 <section className="archive-diary-month" key={group.label} aria-label={group.label}>
                   <header className="archive-diary-month-heading">
                     <h3>{group.label}</h3>
-                    <span>{String(group.entries.length).padStart(2, '0')} {group.entries.length === 1 ? 'FILM' : 'FILMS'}</span>
+                    <span>{group.entries.length} {group.entries.length === 1 ? 'FILM' : 'FILMS'}</span>
                   </header>
                   <div className="archive-diary-entries">
-                    {group.entries.map(({ movie, viewing, date }, index) => (
+                    {group.entries.map(({ movie, viewing, date }) => (
                       <button
                         className="archive-diary-entry"
                         type="button"
@@ -533,7 +529,7 @@ export default function CinemaArchive({
                             : <span>NO<br />IMAGE</span>}
                         </span>
                         <span className="archive-diary-copy">
-                          <span className="archive-diary-index">FILE / {String(index + 1).padStart(3, '0')} · {yearOf(movie)}</span>
+                          <span className="archive-diary-year">{yearOf(movie)}</span>
                           <strong className="archive-diary-title">{movie.title}</strong>
                           <span className="archive-diary-meta">
                             {new Intl.DateTimeFormat('en', { day: '2-digit', month: 'long', year: 'numeric' }).format(date)}
@@ -541,9 +537,7 @@ export default function CinemaArchive({
                             {viewing.user_rating == null ? 'NOT RATED' : `${viewing.user_rating} / 5 ★`}
                             {viewing.is_rewatch && <span className="archive-diary-rewatch"> · ↻ REWATCH</span>}
                           </span>
-                          <span className={`archive-diary-note${viewing.user_review?.trim() ? '' : ' is-empty'}`}>
-                            {viewing.user_review?.trim() || 'NO PERSONAL NOTE FILED'}
-                          </span>
+                          {viewing.user_review?.trim() && <span className="archive-diary-note">{viewing.user_review}</span>}
                         </span>
                         <span className="archive-diary-open" aria-hidden="true">↗</span>
                       </button>
@@ -555,10 +549,10 @@ export default function CinemaArchive({
                 <section className="archive-diary-month archive-diary-undated" aria-label="Undated films">
                   <header className="archive-diary-month-heading">
                     <h3>Undated</h3>
-                    <span>{String(diary.undated.length).padStart(2, '0')} {diary.undated.length === 1 ? 'FILM' : 'FILMS'}</span>
+                    <span>{diary.undated.length} {diary.undated.length === 1 ? 'FILM' : 'FILMS'}</span>
                   </header>
                   <div className="archive-diary-entries">
-                    {diary.undated.map(({ movie, viewing }, index) => (
+                    {diary.undated.map(({ movie, viewing }) => (
                       <button
                         className="archive-diary-entry"
                         type="button"
@@ -572,7 +566,7 @@ export default function CinemaArchive({
                             : <span>NO<br />IMAGE</span>}
                         </span>
                         <span className="archive-diary-copy">
-                          <span className="archive-diary-index">FILE / {String(index + 1).padStart(3, '0')} · {yearOf(movie)}</span>
+                          <span className="archive-diary-year">{yearOf(movie)}</span>
                           <strong className="archive-diary-title">{movie.title}</strong>
                           <span className="archive-diary-meta">
                             WATCH DATE NOT RECORDED
@@ -580,9 +574,7 @@ export default function CinemaArchive({
                             {viewing.user_rating == null ? 'NOT RATED' : `${viewing.user_rating} / 5 ★`}
                             {viewing.is_rewatch && <span className="archive-diary-rewatch"> · ↻ REWATCH</span>}
                           </span>
-                          <span className={`archive-diary-note${viewing.user_review?.trim() ? '' : ' is-empty'}`}>
-                            {viewing.user_review?.trim() || 'NO PERSONAL NOTE FILED'}
-                          </span>
+                          {viewing.user_review?.trim() && <span className="archive-diary-note">{viewing.user_review}</span>}
                         </span>
                         <span className="archive-diary-open" aria-hidden="true">↗</span>
                       </button>
@@ -597,14 +589,13 @@ export default function CinemaArchive({
 
       {section === 'reviews' && (
         <section className="archive-film-section" aria-labelledby="archive-reviews-title">
-          <header className="archive-section-heading"><span className="micro-label">NOTES LEFT AFTER THE CREDITS / {reviews.length}</span><h2 id="archive-reviews-title">Personal<br /><em>reviews.</em></h2></header>
-          {loading ? <p className="profile-film-print-loading" role="status">GATHERING YOUR NOTES…</p> : reviews.length ? (
+          <header className="archive-section-heading"><span className="micro-label">{reviews.length} REVIEWS</span><h2 id="archive-reviews-title">Personal<br /><em>reviews.</em></h2></header>
+          {loading ? <p className="profile-film-print-loading" role="status">LOADING REVIEWS…</p> : reviews.length ? (
             <div className="archive-reviews-list">
-              {reviews.map(({ movie, viewing }, index) => (
+              {reviews.map(({ movie, viewing }) => (
                 <article className="archive-review-card" key={viewing.id}>
                   {poster(movie, () => onOpenWatchedMovie(movie, viewing.id))}
                   <div className="archive-review-copy">
-                    <span className="archive-film-index">NOTE / {String(index + 1).padStart(3, '0')}</span>
                     <button className="archive-review-title" type="button" onClick={() => onOpenWatchedMovie(movie, viewing.id)}>{movie.title} <span>{yearOf(movie)}</span></button>
                     <p className="archive-review-meta">{viewing.user_rating == null ? 'NOT RATED' : `${viewing.user_rating} / 5 ★`} · {parsedDate(viewing.watched_at) ? 'WATCHED ' : ''}{watchedDateLabel(viewing.watched_at)}{viewing.is_rewatch ? ' · REWATCH' : ''}</p>
                     <p className="archive-review-text">{viewing.user_review}</p>
@@ -619,7 +610,6 @@ export default function CinemaArchive({
       {section === 'collections' && (
         <section className="archive-collections" aria-labelledby="archive-collections-title">
           <header className="archive-section-heading">
-            <span className="micro-label">CURATED BY YOU / NO RULES BUT YOURS</span>
             <h2 id="archive-collections-title">Personal<br /><em>collections.</em></h2>
           </header>
           {collectionFeedback && <p className={collectionFeedback.isError ? 'settings-inline-error' : 'settings-inline-status'} role={collectionFeedback.isError ? 'alert' : 'status'}>{collectionFeedback.isError && collectionsSaveError ? collectionsSaveError : collectionFeedback.message}</p>}
@@ -635,18 +625,17 @@ export default function CinemaArchive({
 
               {collections.length ? (
                 <div className="archive-collection-library">
-                  {collections.map((collection, index) => {
+                  {collections.map((collection) => {
                     const artwork = collectionArtwork(collection)
                     return (
                       <article className="archive-collection-entry" key={collection.id}>
                         <button className="archive-collection-entry-cover" type="button" onClick={() => setOpenedCollectionId(collection.id)} aria-label={`Open ${collection.name}`}>
                           {artwork ? <img src={artwork} alt="" loading="lazy" /> : <span>NO COVER<br />ON FILE</span>}
-                          <span className="archive-collection-entry-index">LIST / {String(index + 1).padStart(2, '0')}</span>
                         </button>
                         <div className="archive-collection-entry-copy">
                           <span className="micro-label">{collection.movies.length} {collection.movies.length === 1 ? 'FILM' : 'FILMS'}</span>
                           <button className="archive-collection-entry-title" type="button" onClick={() => setOpenedCollectionId(collection.id)}>{collection.name}</button>
-                          <p>{collection.description || 'A personal film list, still taking shape.'}</p>
+                          {collection.description && <p>{collection.description}</p>}
                           <button className="text-button" type="button" onClick={() => setOpenedCollectionId(collection.id)}>OPEN THE LIST ↗</button>
                         </div>
                       </article>
@@ -660,7 +649,7 @@ export default function CinemaArchive({
               <button className="back-link archive-collection-back" type="button" onClick={() => setOpenedCollectionId('')}>← ALL COLLECTIONS</button>
               <div className="archive-collection-cover">
                 {collectionArtwork(openedCollection) ? <img src={collectionArtwork(openedCollection)} alt="" /> : <div className="archive-collection-cover-empty">NO COVER<br />ON FILE</div>}
-                <div><span className="micro-label">PERSONAL FILM LIST / {openedCollection.movies.length} FILMS</span><h3 id="archive-collection-detail-title">{openedCollection.name}</h3><p>{openedCollection.description || 'A personal collection of films.'}</p></div>
+                <div><span className="micro-label">{openedCollection.movies.length} FILMS</span><h3 id="archive-collection-detail-title">{openedCollection.name}</h3>{openedCollection.description && <p>{openedCollection.description}</p>}</div>
               </div>
 
               <div className="archive-collection-detail-tools">
@@ -709,15 +698,15 @@ export default function CinemaArchive({
                 </section>
               </div>
 
-              <div className="archive-collection-film-heading"><span className="micro-label">THE FILMS / {openedCollection.movies.length}</span><span>MOVE EACH FILM TO SHAPE THE ORDER</span></div>
+              <div className="archive-collection-film-heading"><span className="micro-label">{openedCollection.movies.length} FILMS</span><span>USE ARROWS TO REORDER</span></div>
               {openedCollection.movies.length ? (
                 <div className="archive-collection-films">
                   {openedCollection.movies.map((movie, index) => (
                     <article className="archive-collection-film" key={movie.id}>
                       {poster(movie, onOpenMovie)}
-                      <span className="archive-film-index">{String(index + 1).padStart(2, '0')} / {yearOf(movie)}</span>
+                      <span className="archive-film-year">{yearOf(movie)}</span>
                       <button className="archive-collection-film-title" type="button" onClick={() => onOpenMovie(movie)}>{movie.title}</button>
-                      <span className="archive-collection-film-meta">{movie.genres?.slice(0, 2).map((genre) => genre.name).join(' / ') || (movie.vote_average ? `${movie.vote_average.toFixed(1)} / 10` : 'FILM RECORD')}</span>
+                      {(movie.genres?.length || movie.vote_average) && <span className="archive-collection-film-meta">{movie.genres?.slice(0, 2).map((genre) => genre.name).join(' / ') || `${movie.vote_average?.toFixed(1)} / 10`}</span>}
                       <div className="archive-collection-film-actions">
                         <button className="text-button" type="button" aria-label={`Move ${movie.title} up`} disabled={collectionsLoading || saving || index === 0} onClick={() => moveMovie(openedCollection, movie.id, -1)}>↑ UP</button>
                         <button className="text-button" type="button" aria-label={`Move ${movie.title} down`} disabled={collectionsLoading || saving || index === openedCollection.movies.length - 1} onClick={() => moveMovie(openedCollection, movie.id, 1)}>↓ DOWN</button>
@@ -730,7 +719,6 @@ export default function CinemaArchive({
                 </div>
               ) : (
                 <div className="archive-collection-empty-state">
-                  <span className="micro-label">A LIST IS A BEGINNING</span>
                   <p>No films have been filed here yet. Search a title above or add a film from Discover.</p>
                 </div>
               )}
@@ -741,33 +729,31 @@ export default function CinemaArchive({
 
       {section === 'favourites' && (
         <section className="archive-film-section" aria-labelledby="archive-favourites-title">
-          <header className="archive-section-heading"><span className="micro-label">FOUR FILMS THAT STAY / {favorites.length} OF 4</span><h2 id="archive-favourites-title">The<br /><em>canon.</em></h2></header>
+          <header className="archive-section-heading"><span className="micro-label">{favorites.length} OF 4 SELECTED</span><h2 id="archive-favourites-title">Favourite films.</h2></header>
           {favorites.length ? (
             <div className="profile-favorites-grid archive-canon-grid">
-              {favorites.map((movie, index) => (
+              {favorites.map((movie) => (
                 <button className="profile-favorite-film" type="button" key={movie.id} onClick={() => onOpenMovie(movie)}>
-                  <span className="archive-film-index">0{index + 1} / CANON</span>
                   {movie.poster_path ? <img src={imageUrl(movie.poster_path)} alt="" loading="lazy" decoding="async" /> : <span className="profile-favorite-placeholder">NO<br />IMAGE</span>}
                   <span className="profile-favorite-title">{movie.title}</span><span className="profile-favorite-year">{yearOf(movie)}</span>
                 </button>
               ))}
             </div>
-          ) : <p className="archive-empty">Choose up to four favourites in Settings → Make it yours.</p>}
+          ) : <p className="archive-empty">Choose up to four favourite films in Settings.</p>}
         </section>
       )}
 
       {section === 'likes' && (
         <section className="archive-film-section archive-likes" aria-labelledby="archive-likes-title">
           <header className="archive-section-heading">
-            <div><span className="micro-label">THE FILMS THAT STAY WITH YOU / {likedMovies.length} LIKED</span><h2 id="archive-likes-title">The films<br /><em>you love.</em></h2></div>
+            <div><span className="micro-label">{likedMovies.length} LIKED FILMS</span><h2 id="archive-likes-title">Liked films.</h2></div>
           </header>
           {loading ? <p className="profile-film-print-loading" role="status">OPENING YOUR LIKES…</p> : likedMovies.length ? (
             <div className="archive-likes-list">
-              {likedMovies.map((movie, index) => (
+              {likedMovies.map((movie) => (
                 <article className="archive-like-entry" key={movie.id}>
                   {poster(movie, onOpenMovie, 'archive-like-poster')}
                   <div className="archive-like-copy">
-                    <span className="archive-film-index">{String(index + 1).padStart(3, '0')} / LIKED FILM</span>
                     <button className="archive-like-title" type="button" onClick={() => onOpenMovie(movie)}>{movie.title}</button>
                     <p className="archive-like-meta">{yearOf(movie)}{movie.genres?.length ? ` · ${movie.genres.slice(0, 2).map((genre) => genre.name).join(' / ')}` : ''}{movie.vote_average ? ` · ${movie.vote_average.toFixed(1)} / 10` : ''}</p>
                     {movie.overview && <p className="archive-like-overview">{movie.overview}</p>}
@@ -786,7 +772,6 @@ export default function CinemaArchive({
             </div>
           ) : (
             <div className="archive-likes-empty">
-              <span className="micro-label">NO FILMS IN THIS FILE YET</span>
               <p>When a film stays with you, mark it with a heart. It will be kept here, whether or not you’ve watched it.</p>
             </div>
           )}
