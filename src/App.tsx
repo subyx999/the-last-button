@@ -87,6 +87,17 @@ function ErrorNotice({ message, onRetry, retryLabel = 'TRY AGAIN', disabled = fa
   )
 }
 
+function SiteFooter() {
+  return (
+    <footer className="home-footer" aria-label="Site information">
+      <div className="home-footer-top">
+        <span className="home-footer-brand">Button. © 2026</span>
+        <span className="home-footer-source">DATA: TMDB ↗</span>
+      </div>
+    </footer>
+  )
+}
+
 function yearOf(movie: Movie) {
   return movie.release_date?.slice(0, 4) || 'YEAR UNKNOWN'
 }
@@ -1092,35 +1103,35 @@ function App() {
           <span className="topbar-date-main">{localDateLabel}</span>
           <span className="topbar-date-weekday">{localWeekday}</span>
         </div>
-        <div className="topbar-actions">
-          <button className={`watchlist-link ${screen === 'discover' ? 'is-current' : ''}`} onClick={() => openDiscovery('search')}>
+        <nav className="topbar-actions" aria-label="Primary navigation">
+          <button className={`watchlist-link ${screen === 'discover' ? 'is-current' : ''}`} aria-current={screen === 'discover' ? 'page' : undefined} onClick={() => openDiscovery('search')}>
             DISCOVER
           </button>
-          <button className={`watchlist-link ${screen === 'watchlist' ? 'is-current' : ''}`} onClick={() => setScreen('watchlist')}>
+          <button className={`watchlist-link ${screen === 'watchlist' ? 'is-current' : ''}`} aria-current={screen === 'watchlist' ? 'page' : undefined} onClick={() => setScreen('watchlist')}>
             WATCHLIST <span className="watchlist-count">{watchlist.length}</span>
           </button>
-          <button className={`watchlist-link ${screen === 'watched' ? 'is-current' : ''}`} onClick={() => setScreen('watched')}>
+          <button className={`watchlist-link ${screen === 'watched' ? 'is-current' : ''}`} aria-current={screen === 'watched' ? 'page' : undefined} onClick={() => setScreen('watched')}>
             WATCHED <span className="watchlist-count">{watchedMovies.length}</span>
           </button>
-          <button className={`watchlist-link ${screen === 'settings' ? 'is-current' : ''}`} onClick={() => setScreen('settings')}>
+          <button className={`watchlist-link ${screen === 'settings' ? 'is-current' : ''}`} aria-current={screen === 'settings' ? 'page' : undefined} onClick={() => setScreen('settings')}>
             SETTINGS
           </button>
           <button className={`account-link ${screen === 'auth' ? 'is-current' : ''}`} onClick={() => {
             setAuthMessage('')
             setScreen('auth')
-          }}>
+          }} aria-current={screen === 'auth' ? 'page' : undefined}>
             {authLoading ? 'PROFILE…' : 'PROFILE'}
           </button>
-        </div>
+        </nav>
       </header>
 
-      <div className="date-strip">
-        {screen !== 'detail' && (
+      {screen === 'home' && (
+        <div className="date-strip">
           <button className="date-strip-action" onClick={() => { void discoverRandom() }} disabled={busy || watchedLoading}>
             {busy ? 'ROLLING…' : watchedLoading ? 'LOADING…' : 'DRAW A RANDOM FILM'} <span aria-hidden="true">↗</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {sessionError && <ErrorNotice message={sessionError} />}
       {user && profileLoadError && <ErrorNotice message={profileLoadError} onRetry={retryProfile} disabled={profileLoading} />}
       {watchlistError && <ErrorNotice message={watchlistError} onRetry={retryWatchlist} disabled={watchlistLoading} />}
@@ -1141,10 +1152,10 @@ function App() {
               <h1 id="daily-title">{featured?.title ?? 'Today’s film'}</h1>
               <div className="hero-actions">
                 <button className="button button-dark" onClick={() => featured && openMovie(featured)} disabled={!featured || loading}>
-                  {loading ? 'TUNING IN…' : 'VIEW TODAY’S PICK'} <span aria-hidden="true">↗</span>
+                  {loading ? 'TUNING IN…' : 'VIEW'}
                 </button>
-                <button className="button button-secondary" onClick={() => featured && requestWatched(featured)} disabled={busy || loading || !featured || watchedLoading || streakLoading}>
-                  {busy ? 'PICKING…' : featured && hasWatched(featured.id) ? 'LOG REWATCH' : 'WATCHED'} <span aria-hidden="true">↗</span>
+                <button className="button button-dark" onClick={() => featured && requestWatched(featured)} disabled={busy || loading || !featured || watchedLoading || streakLoading}>
+                  {busy ? 'PICKING…' : 'LOG'}
                 </button>
               </div>
               <div className="hero-footnote">
@@ -1164,12 +1175,6 @@ function App() {
             </div>
           </section>
 
-          <footer className="home-footer" aria-label="Site information">
-            <div className="home-footer-top">
-              <span className="home-footer-brand">Button. © 2026</span>
-              <span className="home-footer-source">DATA: TMDB ↗</span>
-            </div>
-          </footer>
         </>
       )}
 
@@ -1875,17 +1880,7 @@ function App() {
           </section>
         </div>
       )}
-      {screen !== 'home' && (
-        <footer className="tmdb-attribution" aria-label="TMDB attribution">
-          <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="The Movie Database (TMDB)">
-            <img src="/tmdb-logo.svg" alt="The Movie Database (TMDB)" />
-          </a>
-          <div className="tmdb-copy">
-            <p>This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
-            <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noreferrer">Official TMDB logo and attribution guidance ↗</a>
-          </div>
-        </footer>
-      )}
+      <SiteFooter />
     </main>
   )
 }

@@ -358,7 +358,7 @@ export default function CinemaArchive({
 
   return (
     <section className="cinema-archive" aria-label="Personal cinema archive">
-      <nav className="archive-navigation" aria-label="Archive sections">
+      <nav className="archive-navigation" aria-label="Personal archive sections">
         {SECTIONS.map((item) => (
           <button
             type="button"
